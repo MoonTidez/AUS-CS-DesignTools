@@ -72,6 +72,13 @@ SVG or PNG.
    have a transparent background.
 6. **Export** — "Trim to arc" crops the artwork to the drawn arc; "Full circle"
    keeps the whole square. SVG is at true size (200 mm across a full circle).
+7. **Fan-out video** — the slices start stacked as one stick and fan out to the
+   finished pie (easeInOutCubic). Set the fan duration, press **Play** to preview,
+   then **MP4** to export: 60 fps, 2160 px on the long side, with a short hold at
+   each end. MP4 has no transparency, so the video uses the background colour and
+   the button stays off while the background is Transparent. Export needs a browser
+   with WebCodecs, such as Chrome or Edge. The file is high-bitrate H.264: flat
+   colours stay accurate, but edges between colours soften slightly.
 
 ---
 
@@ -89,6 +96,7 @@ Code used by more than one tool lives here, so it is written once:
 |---|---|
 | `lib/brand.css` | fonts, `:root` tokens, masthead and panel layout, slider, toggle, segmented control, colour select, buttons, notices, licence viewer, responsive rules |
 | `lib/brand.js` | the Career Services and AUS palettes, luminance and contrast check, control wiring, the colour-select listbox, SVG/PNG download and PNG sizing, the Licences panel |
+| `lib/mp4.js` | MP4 writing (muxer, used by Video Raster and Pie Generator) and an H.264 frame-by-frame encoder (Pie Generator) |
 | `lib/licences.js` | the tool licence and both font licences, shown in every tool's Licences panel |
 
 `index.html` (home), `raster.html`, `pie-generator.html` and — for the tool tabs

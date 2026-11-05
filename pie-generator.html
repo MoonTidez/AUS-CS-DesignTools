@@ -35,6 +35,10 @@
 .tally{height:6px;display:flex;border:1px solid var(--color-line-strong);margin:var(--space-2) 0 var(--space-3)}
 .tally span{height:100%}
 
+/* ---- MP4 export progress ---- */
+#videoOut{white-space:normal}
+.progress{flex:none;height:3px;background:var(--color-accent);width:var(--pct,0%)}
+
 /* ---- preview background fills the whole work area; never exported ---- */
 .viewport.transparent{
   background-color:var(--color-surface);
@@ -51,7 +55,7 @@
   <span class="arrow">&#8594;</span>
   <span>Pie Generator</span>
   <span class="spacer"></span>
-  <span class="dim" id="buildStamp">Build 4</span>
+  <span class="dim" id="buildStamp">Build 5</span>
 </header>
 
 <div class="app">
@@ -143,6 +147,19 @@
     </section>
 
     <section class="group">
+      <h2>Fan-out video</h2>
+      <div class="field">
+        <div class="field-head">
+          <label for="fanDuration">Fan duration</label>
+          <span class="readout" id="fanDurationOut">3.0 s</span>
+        </div>
+        <div class="slider"><input type="range" id="fanDuration" min="0.5" max="10" step="0.1" value="3"></div>
+      </div>
+      <div class="readout" id="videoOut">&#8212;</div>
+      <div class="notice" id="videoNotice" hidden></div>
+    </section>
+
+    <section class="group">
       <h2>Export</h2>
       <div class="field">
         <div class="field-head"><label>Frame</label></div>
@@ -170,9 +187,13 @@
       <span class="stat" id="statFilled"></span>
       <span class="stat" id="statSize"></span>
       <span class="spacer"></span>
+      <button class="action ghost" id="playFan">Play</button>
       <button class="action ghost" id="exportPng">PNG</button>
-      <button class="action" id="exportSvg">SVG</button>
+      <button class="action ghost" id="exportSvg">SVG</button>
+      <button class="action" id="exportMp4">MP4</button>
     </div>
+    <div class="progress" id="mp4Progress" hidden></div>
+    <div class="notice" id="stageNotice" hidden></div>
     <div class="viewport">
       <canvas id="preview"></canvas>
     </div>
@@ -181,6 +202,7 @@
 
 <script src="lib/licences.js"></script>
 <script src="lib/brand.js"></script>
+<script src="lib/mp4.js"></script>
 <script>
 /* ============================================================================
    Pie Generator — Department of Career Services
@@ -194,6 +216,12 @@ const { $ } = CS;
 const DIAMETER_MM = 200;           // artwork size of a full circle
 const SEAM_MM     = 0.06;          // same-colour stroke that closes anti-alias seams
 const FULL_EPS    = 1e-6;
+const VIDEO_LONG_PX  = 2160;        // long side of the video frame
+const VIDEO_MARGIN   = 0.1;         // margin per side, as a share of the long side
+const VIDEO_FPS      = 60;
+const VIDEO_BITRATES = [160e6, 100e6, 60e6, 40e6];   // highest the browser accepts wins
+const FAN_HOLD_START = 0.5;         // seconds on the closed stick
+const FAN_HOLD_END   = 1;           // seconds on the finished pie
 const maxColours = () => CS.allColours().length;   // palette + custom
 
 /* ============================================================================
@@ -261,6 +289,35 @@ function piecePath(pc, cx, cy) {
     d += `L${f3(cx)} ${f3(cy)}Z`;
   }
   return d;
+}
+
+/* ============================================================================
+   fan — pure. progress 0 is one stick at the first slice's angle; 1 is the pie.
+   Slices keep their width and travel in proportion to their index. Listed
+   bottom to top, so the last slice lies on top of the stack.
+   ========================================================================= */
+const easeInOutCubic = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const fanTotal = duration => FAN_HOLD_START + duration + FAN_HOLD_END;
+function fanProgress(time, duration) {
+  return easeInOutCubic(Math.min(1, Math.max(0, (time - FAN_HOLD_START) / duration)));
+}
+function fannedPieces(p, pieces, progress) {
+  const step = p.span / p.slices, out = [];
+  for (let s = 0; s < p.slices; s++) {
+    const back = step * s * (1 - progress);
+    for (let r = 0; r < p.rings; r++) {
+      const index = r * p.slices + s, pc = pieces[index];
+      out.push({ index, pc: { ...pc, a0: pc.a0 - back, a1: pc.a1 - back } });
+    }
+  }
+  return out;
+}
+/* Whole-pixel, even-sided frame (H.264 needs even) that holds the final art plus margin. */
+function videoLayout(b) {
+  const margin = VIDEO_LONG_PX * VIDEO_MARGIN;
+  const scale = (VIDEO_LONG_PX - 2 * margin) / Math.max(b.w, b.h);
+  const even = n => Math.round(n / 2) * 2;
+  return { w: even(b.w * scale + 2 * margin), h: even(b.h * scale + 2 * margin), scale };
 }
 
 /* ============================================================================
@@ -345,7 +402,8 @@ function buildSVG(p, fills) {
    ========================================================================= */
 function renderTo(ctx, p, fills, opts) {
   // backdrop is the preview background; it only picks a legible guide colour.
-  const { scale, backdrop, guides } = opts;
+  // progress, when given, draws that moment of the fan instead of the static pie.
+  const { scale, backdrop, guides, progress } = opts;
   const b = artBounds(p);
   const cx = -b.x, cy = -b.y;
   ctx.save();
@@ -359,8 +417,11 @@ function renderTo(ctx, p, fills, opts) {
     pieces.forEach((pc, i) => { if (!fills[i]) ctx.stroke(new Path2D(piecePath(pc, cx, cy))); });
   }
   ctx.lineWidth = Math.max(SEAM_MM, 0.5 / scale);
-  pieces.forEach((pc, i) => {
-    const hex = fills[i]; if (!hex) return;
+  const list = progress === undefined
+    ? pieces.map((pc, index) => ({ pc, index }))
+    : fannedPieces(p, pieces, progress);
+  list.forEach(({ pc, index }) => {
+    const hex = fills[index]; if (!hex) return;
     const path = new Path2D(piecePath(pc, cx, cy));
     ctx.fillStyle = ctx.strokeStyle = hex;
     ctx.fill(path, 'evenodd');
@@ -378,6 +439,7 @@ const state = {
   rings: 3, slices: 48,
   paper: '#1E2021', paperName: 'Core Black',
   guides: true, frame: 'trim', pngIntent: 'print',
+  fanDuration: 3, playing: false, exporting: false, cancelExport: false,
   seed: (Math.random() * 2 ** 32) >>> 0,
   rows: []
 };
@@ -535,7 +597,8 @@ function draw() {
   const ctx = cv.getContext('2d');
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cv.width, cv.height);
-  renderTo(ctx, p, fills(), { scale: scale * dpr, backdrop: state.paper, guides: state.guides });
+  previewScale = scale * dpr;
+  renderTo(ctx, p, fills(), { scale: previewScale, backdrop: state.paper, guides: state.guides });
 
   const T = total(), filled = sumCounts(state.rows);
   $('piecesOut').innerHTML = `${state.rings} rings <em>&#215;</em> ${state.slices} slices <em>=</em> ${T} pieces`;
@@ -543,11 +606,105 @@ function draw() {
   $('statFilled').innerHTML = `Filled <b>${filled}</b> / ${T}`;
   $('statSize').innerHTML = `Art <b>${b.w.toFixed(0)} &#215; ${b.h.toFixed(0)} mm</b>`;
   updatePngReadout(b);
+  syncVideo(b);
 }
 function updatePngReadout(b = artBounds(params())) {
   const plan = CS.pngPlan(b.w, b.h, state.pngIntent);
   $('pngOut').innerHTML =
     `${plan.w.toLocaleString()} &#215; ${plan.h.toLocaleString()} px <em>&#183;</em> ${Math.round(plan.dpi)} dpi`;
+}
+
+/* --- fan-out: preview playback and MP4 --- */
+let previewScale = 1;
+
+function videoBlocker() {
+  if (state.slices < 2) return 'Fan-out needs at least 2 slices.';
+  if (!state.paper) return 'MP4 has no transparency. Pick a background colour to export video.';
+  if (!CS.mp4Supported()) return 'This browser cannot encode MP4. Try Chrome or Edge.';
+  return null;
+}
+function syncVideo(b = artBounds(params())) {
+  const v = videoLayout(b), secs = fanTotal(state.fanDuration);
+  $('videoOut').innerHTML = `${v.w.toLocaleString()} &#215; ${v.h.toLocaleString()} px <em>&#183;</em> ` +
+    `${VIDEO_FPS} fps <em>&#183;</em> ${secs.toFixed(1)} s <em>with holds</em>`;
+  const blocker = videoBlocker();
+  $('videoNotice').hidden = !blocker;
+  if (blocker) $('videoNotice').textContent = blocker;
+  if (!state.exporting) $('exportMp4').disabled = !!blocker;
+  $('playFan').disabled = state.slices < 2 || state.exporting;
+}
+
+function stopPlay() {
+  state.playing = false;
+  $('playFan').textContent = 'Play';
+  draw();
+}
+function playFrame(startedAt, now) {
+  if (!state.playing) return;
+  const time = (now - startedAt) / 1000;
+  if (time >= fanTotal(state.fanDuration) || state.slices < 2) { stopPlay(); return; }
+  const cv = $('preview'), ctx = cv.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  renderTo(ctx, params(), fills(), { scale: previewScale, progress: fanProgress(time, state.fanDuration) });
+  requestAnimationFrame(t => playFrame(startedAt, t));
+}
+function togglePlay() {
+  if (state.playing) { stopPlay(); return; }
+  state.playing = true;
+  $('playFan').textContent = 'Stop';
+  requestAnimationFrame(t => playFrame(t, t));
+}
+
+function stageMessage(text, ok) {
+  const n = $('stageNotice');
+  n.hidden = !text;
+  n.textContent = text || '';
+  n.style.background = ok ? 'var(--color-sunk)' : '';
+  n.style.color = ok ? 'var(--color-muted)' : '';
+}
+async function exportMp4() {
+  // Snapshot, so edits made while it renders can't change the video midway.
+  const p = params(), f = fills(), paper = state.paper, duration = state.fanDuration;
+  const b = artBounds(p), v = videoLayout(b);
+  const ox = (v.w - b.w * v.scale) / 2, oy = (v.h - b.h * v.scale) / 2;
+  const frames = Math.round(fanTotal(duration) * VIDEO_FPS);
+  if (state.playing) stopPlay();
+  state.exporting = true; state.cancelExport = false;
+  $('exportMp4').textContent = 'Cancel';
+  $('playFan').disabled = true;
+  $('mp4Progress').hidden = false;
+  stageMessage('Rendering\u2026', true);
+  draw();     // the progress row and notice shrink the work area
+  try {
+    const out = await CS.encodeMp4({
+      width: v.w, height: v.h, fps: VIDEO_FPS, frames,
+      bitrates: VIDEO_BITRATES, keyEvery: VIDEO_FPS,
+      isCancelled: () => state.cancelExport,
+      drawFrame: (ctx, i) => {
+        ctx.fillStyle = paper;
+        ctx.fillRect(0, 0, v.w, v.h);
+        ctx.translate(ox, oy);
+        renderTo(ctx, p, f, { scale: v.scale, progress: fanProgress(i / VIDEO_FPS, duration) });
+      },
+      onProgress: (done, n) => {
+        $('mp4Progress').style.setProperty('--pct', (done / n * 100) + '%');
+        stageMessage(`Rendering frame ${done} / ${n}`, true);
+      }
+    });
+    if (out.cancelled) stageMessage('Video export cancelled.', true);
+    else {
+      CS.download(new Blob([out.bytes], { type: 'video/mp4' }), slug() + '.mp4');
+      stageMessage(`Done \u2014 ${out.frames} frames, ${(out.bytes.length / 1e6).toFixed(1)} MB.`, true);
+    }
+  } catch (e) {
+    stageMessage('Video export failed: ' + e.message);
+  }
+  state.exporting = false;
+  $('exportMp4').textContent = 'MP4';
+  $('mp4Progress').hidden = true;
+  draw();
+  if ($('stageNotice').style.color) setTimeout(() => { if (!state.exporting) { stageMessage(''); draw(); } }, 8000);
 }
 
 /* Divisions changed: the piece total moved, so re-prove the counts fit. */
@@ -599,6 +756,16 @@ $('addColour').onclick = () => { $('fitNotice').hidden = true; addRow(); };
 $('shuffle').onclick = () => { state.seed = (Math.random() * 2 ** 32) >>> 0; draw(); };
 CS.toggle('guides', on => { state.guides = on; draw(); });
 CS.segment('frame', v => { state.frame = v; draw(); });
+$('fanDuration').oninput = e => {
+  state.fanDuration = +e.target.value;
+  $('fanDurationOut').textContent = state.fanDuration.toFixed(1) + ' s';
+  syncVideo();
+};
+$('playFan').onclick = togglePlay;
+$('exportMp4').onclick = () => {
+  if (state.exporting) state.cancelExport = true;
+  else exportMp4();
+};
 CS.segment('pngIntent', v => { state.pngIntent = v; updatePngReadout(); });
 
 bgSelect = CS.colourSelect($('bgSelect'), {
