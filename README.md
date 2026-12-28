@@ -82,6 +82,36 @@ SVG or PNG.
 
 ---
 
+## Contour Shapes
+
+`contour.html` draws a sphere, pyramid or cone in contour lines, lets you turn it
+in 3D, and exports it as SVG.
+
+### Using it
+
+1. **Shape** — choose a sphere, pyramid or cone. Each keeps its own settings.
+2. **Size** — the sphere has one diameter, so it always stays a sphere. The
+   pyramid has a width, height and number of base sides. The cone has a width, a
+   height and a base proportion: 100% is circular, 50% makes the base half as deep
+   as it is wide, 300% three times as deep.
+3. **Contour lines** — tick latitude (level rings, evenly spaced up the vertical
+   axis), longitude (lines running from top to bottom), or both, and set how many.
+   The lowest ring of a pyramid or cone is its base. Pyramid longitudes are set per
+   side; one per side draws just the corner edges.
+4. **Rotation** — drag the shape to spin and tilt it, or drag the ring around it to
+   roll it. The X, Y and Z sliders do the same. Hold **Shift** on either to snap to
+   15° steps. With the preview focused, the arrow keys turn it 1° at a time, or 15°
+   with Shift.
+5. **Style** — line colour, line thickness in points, an outline around the
+   shape's edge (on by default), and the fill. The fill makes the shape solid, so
+   lines on the far side are hidden. Set it to Transparent to see through the
+   shape, with the near lines on top. The background is a preview aid only.
+6. **SVG** — exports at true size, trimmed to the artwork, with a transparent
+   background. Lines are smooth curves with few points, stacked from farthest to
+   nearest in named groups: `far-lines` (or `fill`), `near-lines`, then `edge`.
+
+---
+
 ## Maintaining this
 
 Every tool is one HTML file at the repository root. The tools load fonts from
@@ -96,10 +126,11 @@ Code used by more than one tool lives here, so it is written once:
 |---|---|
 | `lib/brand.css` | fonts, `:root` tokens, masthead and panel layout, slider, toggle, segmented control, colour select, buttons, notices, licence viewer, responsive rules |
 | `lib/brand.js` | the Career Services and AUS palettes, luminance and contrast check, control wiring, the colour-select listbox, SVG/PNG download and PNG sizing, the Licences panel |
+| `lib/icons.js` | the Phosphor icons in use, stored locally |
 | `lib/mp4.js` | MP4 writing (muxer, used by Video Raster and Pie Generator) and an H.264 frame-by-frame encoder (Pie Generator) |
-| `lib/licences.js` | the tool licence and both font licences, shown in every tool's Licences panel |
+| `lib/licences.js` | the tool licence, both font licences and the icon licence, shown in every tool's Licences panel |
 
-`index.html` (home), `raster.html`, `pie-generator.html` and — for the tool tabs
+`index.html` (home), `raster.html`, `pie-generator.html`, `contour.html` and — for the tool tabs
 only — `video.html` use it. `video.html` and `event-form.html`
 otherwise still carry their own copies and can move over when next edited.
 
@@ -145,5 +176,6 @@ attribution.
 
 Two typefaces are embedded under the SIL Open Font License 1.1: Uncut Sans
 (© 2022 Kasper Nordkvist) and Geist Mono (© 2023 Vercel, in collaboration with
-basement.studio). Full texts are in [`licenses/`](licenses/) and viewable inside
+basement.studio). Icons are from Phosphor Icons (© 2023 Phosphor Icons), under the
+MIT License. Full texts are in [`licenses/`](licenses/) and viewable inside
 each tool. See [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) for details.

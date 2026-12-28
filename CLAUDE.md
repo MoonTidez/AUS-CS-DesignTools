@@ -23,13 +23,14 @@ skill, follow this repository. The skill predates `lib/`.
 | Path | Holds |
 |---|---|
 | `index.html` | home page |
-| `raster.html`, `video.html`, `pie-generator.html` | one tool per file |
+| `raster.html`, `video.html`, `pie-generator.html`, `contour.html` | one tool per file |
 | `event-form.html` | standalone event intake form |
 | `lib/brand.css` | fonts, `:root` tokens, layout, controls |
 | `lib/brand.js` | palettes, controls, export, PNG sizing, tool list and tabs |
+| `lib/icons.js` | the Phosphor icons in use |
 | `lib/mp4.js` | MP4 writing and encoding |
 | `lib/licences.js` | licence texts for the Licences panel |
-| `fonts/`, `licenses/` | font files and their licences |
+| `fonts/`, `licenses/` | font files, and the font and icon licences |
 
 ## Design system
 
@@ -44,6 +45,15 @@ skill, follow this repository. The skill predates `lib/`.
 - Uncut Sans for UI text. Geist Mono, uppercase, for labels, buttons and readouts.
 - Use the shared controls: `.slider` with `CS.initSliders`, `CS.segment`,
   `CS.toggle` and `CS.colourSelect`.
+- Use Phosphor Icons (regular weight) for every icon. Do not draw icons, use text
+  glyphs or emoji as icons, or mix in another set. If Phosphor has no fitting
+  icon, use a text label. Some older controls still use text glyphs; leave them
+  unless asked.
+- Icons live in `lib/icons.js`; never load them from a CDN. Load it before
+  `lib/brand.js`, then use `<span data-icon="name"></span>` with `CS.initIcons()`,
+  or `CS.icon('name')` in script. To add one, copy its SVG contents unmodified
+  from the `@phosphor-icons/core` package. An icon-only button needs an
+  `aria-label`.
 - Every control needs keyboard operation and a visible focus ring.
 
 ## Export
@@ -72,4 +82,5 @@ skill, follow this repository. The skill predates `lib/`.
   be verified.
 - The published site is public. Never commit keys, tokens, passwords or
   personal data.
-- Keep the font files unmodified, with their licence texts.
+- Keep the font files unmodified, with their licence texts. The same goes for the
+  Phosphor icons.

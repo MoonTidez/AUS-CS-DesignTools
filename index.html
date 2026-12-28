@@ -15,13 +15,13 @@
 }
 .landing .lede{margin:0 0 var(--space-5);font-size:13px;color:var(--color-muted);max-width:60ch}
 
-.cards{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--color-line-strong)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));border:1px solid var(--color-line-strong);border-width:1px 0 0 1px}
 .card{
   display:flex;flex-direction:column;gap:var(--space-3);min-height:260px;
   padding:var(--space-4);color:var(--color-text);text-decoration:none;
   background-color:var(--color-surface);
 }
-.card+.card{border-left:1px solid var(--color-line-strong)}
+.card{border:1px solid var(--color-line-strong);border-width:0 1px 1px 0}
 .card .kind{
   font-family:var(--font-mono);font-size:10px;letter-spacing:.11em;text-transform:uppercase;
   color:var(--color-muted);display:flex;gap:var(--space-2)
@@ -50,7 +50,7 @@
   <span class="arrow">&#8594;</span>
   <span>Design Tools</span>
   <span class="spacer"></span>
-  <span class="dim" id="buildStamp">Build 1</span>
+  <span class="dim" id="buildStamp">Build 2</span>
 </header>
 
 <main class="landing">

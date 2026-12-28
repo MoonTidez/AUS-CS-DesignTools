@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contour Shapes — Career Services</title>
+<link rel="stylesheet" href="lib/brand.css">
+<style>
+/* Contour Shapes only — shared styles live in lib/brand.css. */
+
+/* ---- checkbox: square box, Phosphor tick ---- */
+.check{display:flex;align-items:center;gap:var(--space-2);font-size:12px;cursor:pointer}
+.check .box{position:relative;flex:none;width:18px;height:18px}
+.check input{
+  -webkit-appearance:none;appearance:none;display:block;width:18px;height:18px;margin:0;cursor:pointer;
+  border:1px solid var(--color-line-strong);border-radius:0;background:var(--color-surface);
+}
+.check input:checked{background:var(--color-accent)}
+.check input:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+.check .icon{position:absolute;left:2px;top:2px;width:14px;height:14px;color:var(--white);pointer-events:none}
+.check input:not(:checked)+span{display:none}
+.check+.field{margin-top:var(--space-3)}
+
+button.action:has(.icon){display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}
+button.action .icon{width:14px;height:14px}
+.wide{width:100%}
+em.readout{font-style:normal;color:var(--color-muted)}
+.field.flush{margin-bottom:0}
+
+/* ---- 3D view ---- */
+.viewport{position:relative;padding:0;overflow:hidden}
+.viewport.transparent{
+  background-color:var(--color-surface);
+  background-image:linear-gradient(45deg,var(--color-line) 25%,transparent 25%,transparent 75%,var(--color-line) 75%),
+                   linear-gradient(45deg,var(--color-line) 25%,transparent 25%,transparent 75%,var(--color-line) 75%);
+  background-size:16px 16px;background-position:0 0,8px 8px;
+}
+#preview{
+  position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;outline:0;
+  cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;
+}
+#preview:focus-visible{outline:2px solid var(--color-accent);outline-offset:-2px}
+#preview.dragging,#preview.dragging *{cursor:grabbing}
+#ring{color:var(--color-muted);cursor:grab}
+#ring.on-dark{color:var(--framework-gray)}
+#ring:hover,#ring.active{color:var(--color-accent)}
+#ring .line{fill:none;stroke:currentColor;stroke-width:1;vector-effect:non-scaling-stroke}
+#ring .hit{fill:none;stroke:transparent;stroke-width:26;vector-effect:non-scaling-stroke;pointer-events:stroke}
+#ring .knob{fill:currentColor}
+.hint{
+  flex:none;padding:var(--space-3) 120px var(--space-3) var(--space-4);
+  border-top:1px solid var(--color-line);
+  font-family:var(--font-mono);font-size:11px;color:var(--color-muted);
+}
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <span>Career Services</span>
+  <span class="arrow">&#8594;</span>
+  <span>Contour Shapes</span>
+  <span class="spacer"></span>
+  <span class="dim" id="buildStamp">Build 1</span>
+</header>
+
+<div class="app">
+  <aside class="panel">
+
+    <section class="group">
+      <h2>Shape</h2>
+      <div class="field">
+        <div class="seg" id="shape">
+          <button type="button" data-v="sphere" aria-pressed="true">Sphere</button>
+          <button type="button" data-v="pyramid" aria-pressed="false">Pyramid</button>
+          <button type="button" data-v="cone" aria-pressed="false">Cone</button>
+        </div>
+      </div>
+      <div id="sizeFields"></div>
+    </section>
+
+    <section class="group">
+      <h2>Contour lines</h2>
+      <div class="field">
+        <label class="check"><span class="box"><input type="checkbox" id="latOn" checked><span data-icon="check"></span></span>Latitude</label>
+        <div class="field" id="latField"></div>
+      </div>
+      <div class="field flush">
+        <label class="check"><span class="box"><input type="checkbox" id="lonOn" checked><span data-icon="check"></span></span>Longitude</label>
+        <div class="field" id="lonField"></div>
+      </div>
+      <div class="notice" id="emptyNotice" hidden>Tick latitude, longitude or both to draw the shape.</div>
+    </section>
+
+    <section class="group">
+      <h2>Rotation</h2>
+      <div class="field">
+        <div class="field-head"><label for="rotX">X <em class="readout">tilt</em></label><span class="readout" id="rotXOut"></span></div>
+        <div class="slider"><input type="range" id="rotX" min="-180" max="180" step="0.1"></div>
+      </div>
+      <div class="field">
+        <div class="field-head"><label for="rotY">Y <em class="readout">spin</em></label><span class="readout" id="rotYOut"></span></div>
+        <div class="slider"><input type="range" id="rotY" min="-180" max="180" step="0.1"></div>
+      </div>
+      <div class="field">
+        <div class="field-head"><label for="rotZ">Z <em class="readout">roll</em></label><span class="readout" id="rotZOut"></span></div>
+        <div class="slider"><input type="range" id="rotZ" min="-180" max="180" step="0.1"></div>
+      </div>
+      <button class="action ghost wide" id="resetRotation" type="button"><span data-icon="arrow-counter-clockwise"></span>Reset rotation</button>
+    </section>
+
+    <section class="group">
+      <h2>Style</h2>
+      <div class="field">
+        <div class="field-head"><label id="lineLabel">Line colour</label></div>
+        <div class="select" id="lineSelect"></div>
+      </div>
+      <div class="field">
+        <div class="field-head"><label for="weight">Line thickness</label><span class="readout" id="weightOut"></span></div>
+        <div class="slider"><input type="range" id="weight" min="0.25" max="12" step="0.25" value="1"></div>
+      </div>
+      <div class="field toggle">
+        <label for="edge">Outline the edge</label>
+        <button class="switch" id="edge" type="button" aria-pressed="true" aria-label="Outline the edge"></button>
+      </div>
+      <div class="field">
+        <div class="field-head"><label id="fillLabel">Fill</label></div>
+        <div class="select" id="fillSelect"></div>
+      </div>
+      <div class="field">
+        <div class="field-head"><label id="bgLabel">Background <em class="readout">preview only</em></label></div>
+        <div class="select" id="bgSelect"></div>
+      </div>
+      <div class="notice" id="contrastNotice" hidden></div>
+    </section>
+
+  </aside>
+
+  <main class="stage">
+    <div class="stage-bar">
+      <span class="stat" id="statLines"></span>
+      <span class="stat" id="statSize"></span>
+      <span class="spacer"></span>
+      <button class="action" id="exportSvg" type="button"><span data-icon="download-simple"></span>SVG</button>
+    </div>
+    <div class="viewport">
+      <svg id="preview" xmlns="http://www.w3.org/2000/svg" tabindex="0" role="application"
+           aria-label="3D view. Arrow keys rotate by 1 degree, or 15 degrees with Shift.">
+        <g id="ring"></g>
+        <g id="art" pointer-events="none"></g>
+      </svg>
+    </div>
+    <div class="hint">Drag the shape to spin and tilt. Drag the ring to roll. Hold Shift to snap to 15&#176;.</div>
+  </main>
+</div>
+
+<script src="lib/licences.js"></script>
+<script src="lib/icons.js"></script>
+<script src="lib/brand.js"></script>
+<script>
+/* ============================================================================
+   Contour Shapes — Department of Career Services
+   Fully client-side. Palette, controls, export and licences come from
+   lib/brand.js; logic below is grouped as vectors / contours / paths / svg / ui.
+
+   Object space: x right, y up (the shape's vertical axis), z towards the
+   viewer, origin at mid-height, millimetres. The view is orthographic.
+   ========================================================================= */
+const { $ } = CS;
+
+/* ---- constants (tune here, not in the UI) ------------------------------- */
+const MM_PER_PT = 25.4 / 72;
+const SNAP_DEG  = 15;
+const START_ROTATION = { x: 24, y: 20, z: 0 };
+const RING_R = 1.14, VIEW_R = 1.26; // roll ring and view half-size, × the shape's radius
+
+/* Sliders per shape: [key, label, min, max, step, readout] */
+const mm = v => `${v} <em>mm</em>`;
+const plain = v => String(v);
+const SHAPES = {
+  sphere: {
+    size: [['d', 'Diameter', 10, 300, 1, mm]],
+    lat:  ['lat', 'Latitude lines', 1, 60, 1, plain],
+    lon:  ['lon', 'Longitude lines', 1, 72, 1, plain]
+  },
+  pyramid: {
+    size: [['w', 'Width', 10, 300, 1, mm], ['h', 'Height', 10, 300, 1, mm],
+           ['sides', 'Base sides', 3, 12, 1, plain]],
+    lat:  ['lat', 'Latitude lines', 1, 60, 1, plain],
+    lon:  ['lon', 'Longitude lines per side', 1, 12, 1, (v, s) => `${v} <em>&#183; ${v * s.sides} in all</em>`]
+  },
+  cone: {
+    size: [['w', 'Width', 10, 300, 1, mm], ['h', 'Height', 10, 300, 1, mm],
+           ['prop', 'Base proportion', 10, 400, 5, v => `${v}% <em>${v === 100 ? 'circular' : 'elliptical'}</em>`]],
+    lat:  ['lat', 'Latitude lines', 1, 60, 1, plain],
+    lon:  ['lon', 'Longitude lines', 1, 72, 1, plain]
+  }
+};
+
+/* ============================================================================
+   vectors — pure
+   ========================================================================= */
+const TAU = Math.PI * 2;
+const rad = d => d * Math.PI / 180;
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/* Spin about the shape's own axis, then tilt, then roll in the screen plane.
+   Rows of the matrix are the screen's x, y and depth axes in object space. */
+function rotationMatrix({ x, y, z }) {
+  const cx = Math.cos(rad(x)), sx = Math.sin(rad(x));
+  const cy = Math.cos(rad(y)), sy = Math.sin(rad(y));
+  const cz = Math.cos(rad(z)), sz = Math.sin(rad(z));
+  const a = [cy, 0, sy], b = [sx * sy, cx, -sx * cy], depth = [-cx * sy, sx, cx * cy];
+  return [a.map((v, i) => cz * v - sz * b[i]), a.map((v, i) => sz * v + cz * b[i]), depth];
+}
+const rotate = (M, v) => [dot(M[0], v), dot(M[1], v), dot(M[2], v)];
+
+/* ============================================================================
+   contours — pure. Each line is a curve or a polyline in object space:
+     { c, u, v, t0, t1, closed }   point(t) = c + u cos t + v sin t
+     { pts, closed }
+   and carries `front`: is it on the side of the surface facing the viewer?
+   Lines are cut exactly where the surface turns away. Every shape is convex,
+   so facing the viewer is the same as being visible.
+   ========================================================================= */
+const FACING = -1e-9;               // edge-on counts as facing
+
+/* Base corners of a regular polygon, flat side to the front, x-extent = w. */
+function baseCorners(sides, w) {
+  const pts = Array.from({ length: sides }, (_, i) => {
+    const a = TAU * (i - 0.5) / sides;
+    return [Math.sin(a), Math.cos(a)];
+  });
+  const xs = pts.map(p => p[0]), lo = Math.min(...xs), hi = Math.max(...xs), k = w / (hi - lo);
+  return pts.map(p => [p[0] * k, p[1] * k]);
+}
+
+/* Half-axes of the cone's base. */
+const coneAxes = s => [s.w / 2, s.w / 2 * s.prop / 100];
+
+/* Outward normal of the cone's side at angle t is (cos t / a, 1 / h, sin t / b). */
+const coneFacing = (s, view) => {
+  const [a, b] = coneAxes(s);
+  return [view[0] / a, view[2] / b, view[1] / s.h];
+};
+/* Which sides of the pyramid face the viewer. Side i joins corners i and i + 1. */
+function pyramidFacing(corners, h, view) {
+  return corners.map((p, i) => {
+    const q = corners[(i + 1) % corners.length];
+    const nx = q[1] - p[1], nz = p[0] - q[0];                 // horizontal normal of the base edge
+    const out = nx * p[0] + nz * p[1];                        // > 0 when it points outwards
+    const sign = Math.sign(out);
+    return sign * (nx * view[0] + nz * view[2]) + sign * out / h * view[1] >= FACING;
+  });
+}
+
+/* Angles in (t0, t1) where A cos t + B sin t + C crosses zero, ascending. */
+function crossings(A, B, C, t0, t1) {
+  const m = Math.hypot(A, B);
+  if (m < 1e-9 || Math.abs(C) >= m) return [];
+  const mid = Math.atan2(B, A), half = Math.acos(-C / m), out = [];
+  for (let k = -2; k <= 2; k++) for (const t of [mid - half, mid + half]) {
+    const q = t + k * TAU;
+    if (q > t0 + 1e-6 && q < t1 - 1e-6) out.push(q);
+  }
+  return out.sort((p, q) => p - q);
+}
+/* Cut a curve into front (A cos t + B sin t + C ≥ 0) and back stretches. */
+function splitCurve(curve, A, B, C) {
+  const { t0, t1, closed } = curve;
+  const cuts = crossings(A, B, C, t0, t1);
+  if (closed && cuts.length) cuts.push(cuts[0] + TAU);        // start a ring at a cut, not mid-stretch
+  const ts = closed && cuts.length ? cuts : [t0, ...cuts, t1];
+  return ts.slice(1).map((t, i) => {
+    const m = (ts[i] + t) / 2;
+    return { ...curve, t0: ts[i], t1: t, closed: closed && !cuts.length,
+             front: A * Math.cos(m) + B * Math.sin(m) + C >= FACING };
+  });
+}
+/* Cut a closed polygon into runs of front and back sides. */
+function splitPolygon(pts, facing) {
+  const n = pts.length, start = facing.findIndex((f, i) => f !== facing[(i + n - 1) % n]);
+  if (start < 0) return [{ pts, closed: true, front: facing[0] }];
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    const i = (start + k) % n, last = out[out.length - 1];
+    if (last && last.front === facing[i]) last.pts.push(pts[(i + 1) % n]);
+    else out.push({ pts: [pts[i], pts[(i + 1) % n]], closed: false, front: facing[i] });
+  }
+  return out;
+}
+
+/* Heights of the level rings, evenly spaced from bottom to top. The sphere's
+   poles and the apexes would be single points, so they aren't counted. */
+function latitudeHeights(shape, s) {
+  return Array.from({ length: s.lat }, (_, i) => shape === 'sphere'
+    ? -s.d / 2 + s.d * (i + 1) / (s.lat + 1)
+    : -s.h / 2 + s.h * i / s.lat);
+}
+/* view is the direction to the viewer. */
+function latitudes(shape, s, view) {
+  const ring = (y, a, b) => ({ c: [0, y, 0], u: [a, 0, 0], v: [0, 0, b], t0: 0, t1: TAU, closed: true });
+  const corners = shape === 'pyramid' && baseCorners(s.sides, s.w);
+  return latitudeHeights(shape, s).flatMap((y, i) => {
+    if (shape === 'sphere') {
+      const r = Math.sqrt(s.d * s.d / 4 - y * y);
+      return splitCurve(ring(y, r, r), r * view[0], r * view[2], y * view[1]);
+    }
+    const k = 1 - i / s.lat, baseSeen = i === 0 && view[1] < 0;   // the base shows its whole outline
+    if (shape === 'cone') {
+      const [a, b] = coneAxes(s), line = ring(y, a * k, b * k);
+      return baseSeen ? [{ ...line, front: true }] : splitCurve(line, ...coneFacing(s, view));
+    }
+    const pts = corners.map(p => [p[0] * k, y, p[1] * k]);
+    return baseSeen ? [{ pts, closed: true, front: true }]
+      : splitPolygon(pts, pyramidFacing(corners, s.h, view));
+  });
+}
+
+/* Lines from top to bottom, evenly spaced around the vertical axis. */
+function longitudes(shape, s, view) {
+  const out = [];
+  if (shape === 'sphere') {
+    const R = s.d / 2;
+    for (let i = 0; i < s.lon; i++) {
+      const a = TAU * i / s.lon, u = [R * Math.sin(a), 0, R * Math.cos(a)], v = [0, R, 0];
+      out.push(...splitCurve({ c: [0, 0, 0], u, v, t0: -Math.PI / 2, t1: Math.PI / 2, closed: false },
+        dot(u, view), dot(v, view), 0));
+    }
+    return out;
+  }
+  const apex = [0, s.h / 2, 0], base = -s.h / 2;
+  if (shape === 'cone') {
+    const [a, b] = coneAxes(s), [A, B, C] = coneFacing(s, view);
+    for (let i = 0; i < s.lon; i++) {
+      const t = Math.PI / 2 + TAU * i / s.lon, cs = Math.cos(t), sn = Math.sin(t);
+      out.push({ pts: [apex, [a * cs, base, b * sn]], front: A * cs + B * sn + C >= FACING });
+    }
+    return out;
+  }
+  const corners = baseCorners(s.sides, s.w), n = s.sides, facing = pyramidFacing(corners, s.h, view);
+  corners.forEach((p, i) => {
+    const q = corners[(i + 1) % n];
+    for (let j = 0; j < s.lon; j++) {
+      const k = j / s.lon;
+      const front = facing[i] || (j === 0 && facing[(i + n - 1) % n]);   // a corner belongs to two sides
+      out.push({ pts: [apex, [p[0] + (q[0] - p[0]) * k, base, p[1] + (q[1] - p[1]) * k]], front });
+    }
+  });
+  return out;
+}
+
+/* Largest distance from the origin: fixes the preview scale while rotating. */
+function shapeRadius(shape, s) {
+  if (shape === 'sphere') return s.d / 2;
+  const r = shape === 'cone' ? Math.max(...coneAxes(s))
+    : Math.max(...baseCorners(s.sides, s.w).map(p => Math.hypot(p[0], p[1])));
+  return Math.hypot(r, s.h / 2);
+}
+
+/* ============================================================================
+   paths — pure. Rotated lines to screen space (x right, y down).
+   ========================================================================= */
+const toScreen = (M, line) => {
+  const r = p => { const q = rotate(M, p); return [q[0], -q[1]]; };
+  const at = (t, i) => line.c[i] + line.u[i] * Math.cos(t) + line.v[i] * Math.sin(t);
+  const probes = line.pts || Array.from({ length: 5 }, (_, k) =>
+    [0, 1, 2].map(i => at(line.t0 + (line.t1 - line.t0) * (k + 0.5) / 5, i)));
+  const depth = probes.reduce((sum, p) => sum + dot(M[2], p), 0) / probes.length;
+  return line.pts
+    ? { ...line, depth, pts: line.pts.map(r) }
+    : { ...line, depth, c: r(line.c), u: r(line.u), v: r(line.v) };
+};
+const pointAt = (l, t) => [0, 1].map(i => l.c[i] + l.u[i] * Math.cos(t) + l.v[i] * Math.sin(t));
+const slopeAt = (l, t) => [0, 1].map(i => -l.u[i] * Math.sin(t) + l.v[i] * Math.cos(t));
+
+/* Points that bound a line exactly: its ends plus the curve's turning points. */
+function extremes(l) {
+  if (l.pts) return l.pts;
+  if (l.via) return [l.via, ...extremes({ ...l, via: null })];
+  const ts = [l.t0, l.t1];
+  for (const i of [0, 1]) {
+    const t = Math.atan2(l.v[i], l.u[i]);
+    for (let k = -3; k <= 3; k++) {
+      const q = t + k * Math.PI;
+      if (q > l.t0 && q < l.t1) ts.push(q);
+    }
+  }
+  return ts.map(t => pointAt(l, t));
+}
+
+const f3 = n => String(+(Math.abs(n) < 5e-4 ? 0 : n).toFixed(3));
+
+/* Path data shifted by (ox, oy). Curves become one Bézier per quarter turn. */
+function pathData(l, ox, oy) {
+  const p = q => `${f3(q[0] + ox)} ${f3(q[1] + oy)}`;
+  if (l.pts) return 'M' + l.pts.map(p).join('L') + (l.closed ? 'Z' : '');
+  const n = Math.max(1, Math.ceil((l.t1 - l.t0) / (Math.PI / 2) - 1e-9)), dt = (l.t1 - l.t0) / n;
+  const k = 4 / 3 * Math.tan(dt / 4);
+  let d = 'M' + p(pointAt(l, l.t0));
+  for (let i = 0; i < n; i++) {
+    const a = l.t0 + dt * i, b = a + dt;
+    const A = pointAt(l, a), B = pointAt(l, b), sa = slopeAt(l, a), sb = slopeAt(l, b);
+    d += 'C' + [[A[0] + k * sa[0], A[1] + k * sa[1]], [B[0] - k * sb[0], B[1] - k * sb[1]], B].map(p).join(' ');
+  }
+  return d + (l.via ? 'L' + p(l.via) : '') + (l.closed ? 'Z' : '');
+}
+
+/* Convex hull of 2D points (monotone chain). */
+function hull(points) {
+  const pts = [...points].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const half = list => list.reduce((h, p) => {
+    while (h.length > 1) {
+      const [a, b] = h.slice(-2);
+      if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0) break;
+      h.pop();
+    }
+    h.push(p); return h;
+  }, []).slice(0, -1);
+  return [...half(pts), ...half(pts.reverse())];
+}
+/* Outline of the whole solid on screen. `via` is a corner the curve closes through. */
+function silhouette(shape, s, M) {
+  if (shape === 'sphere') {
+    return { c: [0, 0], u: [s.d / 2, 0], v: [0, s.d / 2], t0: 0, t1: TAU, closed: true };
+  }
+  const apex = [0, s.h / 2, 0], base = -s.h / 2;
+  if (shape === 'pyramid') {
+    const pts = [apex, ...baseCorners(s.sides, s.w).map(p => [p[0], base, p[1]])];
+    return { pts: hull(toScreen(M, { pts }).pts), closed: true };
+  }
+  const [a, b] = coneAxes(s);
+  const rim = toScreen(M, { c: [0, base, 0], u: [a, 0, 0], v: [0, 0, b], t0: 0, t1: TAU, closed: true });
+  const tip = toScreen(M, { pts: [apex] }).pts[0];
+  const [A, B, C] = coneFacing(s, M[2]), m = Math.hypot(A, B);
+  if (Math.abs(C) >= m) return rim;          // looking down the axis: the tip is inside the rim
+  // Two tangent lines from the tip; keep the rim's arc on the far side of them.
+  const away = (t0, t1) => { const m = pointAt(rim, (t0 + t1) / 2); return Math.hypot(m[0] - tip[0], m[1] - tip[1]); };
+  const mid = Math.atan2(B, A), half = Math.acos(-C / m), p = mid - half, q = mid + half, r = p + TAU;
+  return away(p, q) > away(q, r) ? { ...rim, t0: p, t1: q, via: tip } : { ...rim, t0: q, t1: r, via: tip };
+}
+
+/* ============================================================================
+   svg — one builder feeds the preview and the export
+   ========================================================================= */
+
+/* Bottom to top: lines on the far side, the solid's fill, lines on the near
+   side, then the optional edge outline; farthest first within each. The fill covers the far side completely, so
+   those lines are left out when there is one. */
+function artLayers(p) {
+  const M = rotationMatrix(p.rotation), view = M[2];
+  const lines = [
+    ...(p.latOn ? latitudes(p.shape, p.size, view) : []),
+    ...(p.lonOn ? longitudes(p.shape, p.size, view) : [])
+  ].map(l => toScreen(M, l)).sort((a, b) => a.depth - b.depth);
+  if (!lines.length) return [];
+  const solid = silhouette(p.shape, p.size, M);
+  return [
+    p.fill ? { id: 'fill', fill: p.fill, lines: [solid] }
+           : { id: 'far-lines', lines: lines.filter(l => !l.front) },
+    { id: 'near-lines', lines: lines.filter(l => l.front) },
+    { id: 'edge', lines: p.edge ? [solid] : [] }
+  ].filter(layer => layer.lines.length);
+}
+function artBounds(layers, weightMM) {
+  const pts = layers.flatMap(l => l.lines.flatMap(extremes));
+  if (!pts.length) return null;
+  const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]), pad = weightMM / 2;
+  const x = Math.min(...xs) - pad, y = Math.min(...ys) - pad;
+  return { x, y, w: Math.max(...xs) + pad - x, h: Math.max(...ys) + pad - y };
+}
+function artMarkup(layers, p, ox, oy) {
+  return layers.map(l =>
+    `<g id="${l.id}" ` + (l.fill ? `fill="${l.fill}">\n`
+      : `fill="none" stroke="${p.line}" stroke-width="${+p.weightMM.toFixed(4)}" ` +
+        `stroke-linecap="round" stroke-linejoin="round">\n`) +
+    l.lines.map(line => `<path d="${pathData(line, ox, oy)}"/>`).join('\n') + '\n</g>').join('\n');
+}
+function buildSVG(p) {
+  const layers = artLayers(p), b = artBounds(layers, p.weightMM);
+  const w = f3(b.w), h = f3(b.h);
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">\n` +
+    artMarkup(layers, p, -b.x, -b.y) + '\n</svg>';
+}
+
+/* ============================================================================
+   UI
+   ========================================================================= */
+const state = {
+  shape: 'sphere', latOn: true, lonOn: true,
+  sizes: {
+    sphere:  { d: 100, lat: 11, lon: 24 },
+    pyramid: { w: 100, h: 100, sides: 4, lat: 10, lon: 1 },
+    cone:    { w: 100, h: 120, prop: 100, lat: 10, lon: 24 }
+  },
+  rotation: { ...START_ROTATION },
+  line: '#1E2021', lineName: 'Core Black', weight: 1, edge: true,
+  fill: '#FFFFFF', fillName: 'White',
+  paper: '#FFFFFF', paperName: 'White'
+};
+const size = () => state.sizes[state.shape];
+const params = () => ({
+  shape: state.shape, size: size(), latOn: state.latOn, lonOn: state.lonOn,
+  rotation: state.rotation, line: state.line, edge: state.edge, fill: state.fill, weightMM: state.weight * MM_PER_PT
+});
+
+/* --- per-shape sliders --- */
+function sliderField(host, [key, label, min, max, step, show]) {
+  const id = `size-${key}`, el = document.createElement('div');
+  el.className = 'field';
+  el.innerHTML =
+    `<div class="field-head"><label for="${id}">${label}</label><span class="readout"></span></div>` +
+    `<div class="slider"><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${size()[key]}"></div>`;
+  const input = el.querySelector('input'), out = el.querySelector('.readout');
+  const sync = () => { out.innerHTML = show(size()[key], size()); };
+  input.oninput = () => { size()[key] = +input.value; readouts.forEach(fn => fn()); draw(); };
+  readouts.push(sync);
+  sync();
+  host.appendChild(el);
+}
+let readouts = [];
+function buildShapeFields() {
+  const spec = SHAPES[state.shape];
+  readouts = [];
+  ['sizeFields', 'latField', 'lonField'].forEach(id => { $(id).innerHTML = ''; });
+  spec.size.forEach(f => sliderField($('sizeFields'), f));
+  sliderField($('latField'), spec.lat);
+  sliderField($('lonField'), spec.lon);
+  CS.initSliders();
+}
+
+/* --- drawing --- */
+function draw() {
+  const p = params(), layers = artLayers(p), b = artBounds(layers, p.weightMM);
+  const R = shapeRadius(p.shape, p.size), E = R * VIEW_R;
+  $('preview').setAttribute('viewBox', `${-E} ${-E} ${2 * E} ${2 * E}`);
+  $('art').innerHTML = artMarkup(layers, p, 0, 0);
+  drawRing(R * RING_R, R);
+
+  const vp = document.querySelector('.viewport');
+  vp.style.backgroundColor = state.paper || '';
+  vp.classList.toggle('transparent', !state.paper);
+
+  const none = !b;
+  $('emptyNotice').hidden = !none;
+  $('exportSvg').disabled = none;
+  const s = size(), lon = state.shape === 'pyramid' ? s.lon * s.sides : s.lon;
+  $('statLines').innerHTML = `Lines <b>${(state.latOn ? s.lat : 0) + (state.lonOn ? lon : 0)}</b>`;
+  $('statSize').innerHTML = none ? '' : `Art <b>${b.w.toFixed(0)} &#215; ${b.h.toFixed(0)} mm</b>`;
+}
+
+/* Roll ring: a tick every 15°, and a square handle showing the current roll. */
+function drawRing(r, R) {
+  const at = (deg, q) => `${f3(q * Math.sin(rad(deg)))} ${f3(-q * Math.cos(rad(deg)))}`;
+  let ticks = '';
+  for (let a = 0; a < 360; a += SNAP_DEG) ticks += `M${at(a, r)}L${at(a, r + R * (a % 90 ? 0.025 : 0.05))}`;
+  const k = R * 0.028;
+  $('ring').innerHTML =
+    `<circle class="line" r="${f3(r)}"/><path class="line" d="${ticks}"/>` +
+    `<rect class="knob" x="${-k}" y="${-r - k}" width="${2 * k}" height="${2 * k}" transform="rotate(${-state.rotation.z})"/>` +
+    `<circle class="hit" r="${f3(r)}"/>`;
+  $('ring').classList.toggle('on-dark', !!state.paper && CS.relLum(state.paper) < 0.18);
+}
+
+/* --- rotation: three angles are the only state; sliders, drags and keys all write them --- */
+const AXES = { x: 'rotX', y: 'rotY', z: 'rotZ' };
+const snap = v => Math.round(v / SNAP_DEG) * SNAP_DEG;
+const wrap = v => { const a = ((v + 180) % 360 + 360) % 360 - 180; return a === -180 && v > 0 ? 180 : a; };
+/* Next stop from v: 1° away, or the neighbouring multiple of 15° with Shift. */
+const stepAngle = (v, dir, shift) => !shift ? Math.round(v) + dir
+  : dir > 0 ? Math.floor(v / SNAP_DEG + 1e-6) * SNAP_DEG + SNAP_DEG
+            : Math.ceil(v / SNAP_DEG - 1e-6) * SNAP_DEG - SNAP_DEG;
+
+function setRotation(next) {
+  Object.assign(state.rotation, next);
+  for (const axis in AXES) {
+    const v = +state.rotation[axis].toFixed(1), input = $(AXES[axis]);
+    state.rotation[axis] = v;
+    input.value = v;
+    input.setAttribute('aria-valuetext', `${v} degrees`);
+    CS.fillTrack(input);
+    $(AXES[axis] + 'Out').innerHTML = `${v}&#176;`;
+  }
+  draw();
+}
+
+/* Range inputs don't report Shift, so follow it from every event that does. */
+let shiftHeld = false;
+function trackShift(held) {
+  if (held === shiftHeld) return;
+  shiftHeld = held;
+  if (drag) applyDrag();
+}
+['keydown', 'keyup', 'pointerdown', 'pointermove'].forEach(type =>
+  window.addEventListener(type, e => trackShift(e.shiftKey), true));
+window.addEventListener('blur', () => trackShift(false));
+
+for (const axis in AXES) {
+  const input = $(AXES[axis]);
+  input.oninput = () => setRotation({ [axis]: shiftHeld ? snap(+input.value) : Math.round(+input.value) });
+  input.onkeydown = e => {
+    const dir = { ArrowRight: 1, ArrowUp: 1, PageUp: 1, ArrowLeft: -1, ArrowDown: -1, PageDown: -1 }[e.key];
+    if (!dir) return;
+    e.preventDefault();
+    const v = stepAngle(state.rotation[axis], dir, e.shiftKey || e.key.startsWith('Page'));
+    setRotation({ [axis]: Math.max(-180, Math.min(180, v)) });
+  };
+}
+
+/* Raw angles accumulate unsnapped, so holding or releasing Shift mid-drag never
+   loses the pointer's position. */
+let drag = null;
+const view = $('preview');
+function applyDrag() {
+  const next = {};
+  drag.axes.forEach(a => { next[a] = wrap(shiftHeld ? snap(drag.raw[a]) : drag.raw[a]); });
+  setRotation(next);
+}
+function pointerAngle(e) {
+  const r = view.getBoundingClientRect();
+  return Math.atan2(r.top + r.height / 2 - e.clientY, e.clientX - r.left - r.width / 2) * 180 / Math.PI;
+}
+view.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || drag) return;
+  const roll = !!e.target.closest('#ring'), r = view.getBoundingClientRect();
+  drag = {
+    id: e.pointerId, roll, axes: roll ? ['z'] : ['x', 'y'],
+    raw: { ...state.rotation },
+    px: e.clientX, py: e.clientY, angle: pointerAngle(e),
+    perPx: 180 / Math.PI / (Math.min(r.width, r.height) / 2 / VIEW_R),  // the surface follows the pointer
+    flip: Math.cos(rad(state.rotation.x)) < 0 ? -1 : 1                  // upside down, spin runs the other way
+  };
+  view.setPointerCapture(e.pointerId);
+  view.classList.add('dragging');
+  $('ring').classList.toggle('active', roll);
+});
+view.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (drag.roll) {
+    const a = pointerAngle(e);
+    drag.raw.z += wrap(a - drag.angle);
+    drag.angle = a;
+  } else {
+    // Undo the roll, so dragging along the tilted axis still spins cleanly.
+    const dx = e.clientX - drag.px, dy = e.clientY - drag.py;
+    const c = Math.cos(rad(state.rotation.z)), s = Math.sin(rad(state.rotation.z));
+    drag.raw.y += (dx * c - dy * s) * drag.perPx * drag.flip;
+    drag.raw.x += (dx * s + dy * c) * drag.perPx;
+    drag.px = e.clientX; drag.py = e.clientY;
+  }
+  applyDrag();
+});
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  drag = null;
+  view.classList.remove('dragging');
+  $('ring').classList.remove('active');
+}
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => view.addEventListener(t, endDrag));
+
+view.addEventListener('keydown', e => {
+  const move = { ArrowRight: ['y', 1], ArrowLeft: ['y', -1], ArrowDown: ['x', 1], ArrowUp: ['x', -1] }[e.key];
+  if (!move) return;
+  e.preventDefault();
+  setRotation({ [move[0]]: wrap(stepAngle(state.rotation[move[0]], move[1], e.shiftKey)) });
+});
+$('resetRotation').onclick = () => setRotation({ ...START_ROTATION });
+
+/* --- controls --- */
+CS.segment('shape', v => { state.shape = v; buildShapeFields(); draw(); });
+['lat', 'lon'].forEach(k => {
+  $(k + 'On').onchange = e => {
+    state[k + 'On'] = e.target.checked;
+    $(k + 'Field').hidden = !e.target.checked;
+    draw();
+  };
+});
+const showWeight = () => { $('weightOut').innerHTML = `${state.weight} <em>pt</em>`; };
+$('weight').oninput = e => { state.weight = +e.target.value; showWeight(); draw(); };
+
+CS.toggle('edge', on => { state.edge = on; draw(); });
+
+const selects = {};
+function syncColours() {
+  for (const k in selects) selects[k].sync(state[k], state[k + 'Name']);
+  const behind = state.fill ? [state.fill, state.fillName] : [state.paper, state.paperName];
+  const weak = CS.paletteContrast(state.line, behind[0]) < CS.CONTRAST_MIN;
+  $('contrastNotice').hidden = !weak;
+  if (weak) $('contrastNotice').textContent =
+    `${state.lineName} lines on ${behind[1]} are very low contrast. They may disappear.`;
+}
+[['line', 'ink'], ['fill', 'bg'], ['paper', 'bg']].forEach(([key, kind]) => {
+  const id = key === 'paper' ? 'bg' : key;
+  selects[key] = CS.colourSelect($(id + 'Select'), {
+    groups: () => CS.paletteGroups(kind), labelId: id + 'Label',
+    onPick: (name, hex) => { state[key] = hex; state[key + 'Name'] = name; syncColours(); draw(); }
+  });
+});
+
+/* --- export --- */
+function slug() {
+  const s = size();
+  return ['contour', state.shape, state.latOn && `${s.lat}lat`,
+    state.lonOn && `${state.shape === 'pyramid' ? s.lon * s.sides : s.lon}lon`].filter(Boolean).join('-');
+}
+$('exportSvg').onclick = () => CS.downloadSVG(buildSVG(params()), slug() + '.svg');
+
+CS.initIcons();
+CS.initLicences('Contour Shapes');
+CS.toolNav('contour.html');
+CS.fileProtocolNotice('Open the published link instead.');
+
+buildShapeFields();
+showWeight();
+syncColours();
+setRotation({});
+</script>
+</body>
+</html>
