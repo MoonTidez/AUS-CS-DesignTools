@@ -112,6 +112,41 @@ in 3D, and exports it as SVG.
 
 ---
 
+## Volume Scatter
+
+`scatter.html` repeats an SVG as nodes scattered through a 3D volume, seen in
+perspective, and exports the result as SVG or PNG. The objects always face the
+viewer: they change size with distance but are never tilted or recoloured.
+
+### Using it
+
+1. **Object** — drop, paste or browse for an SVG. Empty space around the artwork
+   is trimmed, so "Object size" is the size of what you can see. A sample plus
+   shows until you load one.
+2. **Volume** — a cube, a box with its own width, height and depth, or a sphere.
+   The outline is a preview aid and is never exported.
+3. **Nodes** — set how many, how far they gather towards the centre or the edge,
+   and whether the volume ends in a hard or a soft edge. **Arrangement** goes from
+   a neat 3D grid to a random scatter. A grid has to be complete, so it may use
+   slightly fewer nodes than the count; the rest join as it loosens. "Minimum
+   spacing" keeps randomly placed nodes apart in 3D; they can still overlap on
+   screen. The random places hold while you adjust; **Shuffle** deals new ones.
+4. **Scale** — one size for every object, then multiplied by distance. 0%
+   perspective is flat. **Depth fade** makes distant nodes and lines more
+   transparent, without changing any colour. Random size and random rotation are
+   optional.
+5. **Connections** — joins each node to up to three random nearby ones. Lines
+   taper with distance; the thickness is the one at the centre of the volume.
+6. **Clear zone** — keeps a rectangle in the middle free for a headline or logo.
+7. **Rotation** — drag the preview, or use the sliders. Hold **Shift** to snap to
+   15° steps. With the preview focused, the arrow keys turn it.
+8. **Export** — true size, trimmed evenly about the centre, with a transparent
+   background. In the SVG the object is defined once and repeated by reference, so
+   the file stays small; the tool warns when it holds enough shapes to slow
+   Illustrator down.
+
+---
+
 ## Maintaining this
 
 Every tool is one HTML file at the repository root. The tools load fonts from
@@ -124,13 +159,14 @@ Code used by more than one tool lives here, so it is written once:
 
 | File | Holds |
 |---|---|
-| `lib/brand.css` | fonts, `:root` tokens, masthead and panel layout, slider, toggle, segmented control, colour select, buttons, notices, licence viewer, responsive rules |
+| `lib/brand.css` | fonts, `:root` tokens, masthead and panel layout, slider, toggle, segmented control, checkbox, colour select, drop zone, 3D view, buttons, notices, licence viewer, responsive rules |
 | `lib/brand.js` | the Career Services and AUS palettes, luminance and contrast check, control wiring, the colour-select listbox, SVG/PNG download and PNG sizing, the Licences panel |
+| `lib/rotate3d.js` | 3D rotation: the maths, and the sliders, drag and arrow keys (Contour Shapes and Volume Scatter) |
 | `lib/icons.js` | the Phosphor icons in use, stored locally |
 | `lib/mp4.js` | MP4 writing (muxer, used by Video Raster and Pie Generator) and an H.264 frame-by-frame encoder (Pie Generator) |
 | `lib/licences.js` | the tool licence, both font licences and the icon licence, shown in every tool's Licences panel |
 
-`index.html` (home), `raster.html`, `pie-generator.html`, `contour.html` and — for the tool tabs
+`index.html` (home), `raster.html`, `pie-generator.html`, `contour.html`, `scatter.html` and — for the tool tabs
 only — `video.html` use it. `video.html` and `event-form.html`
 otherwise still carry their own copies and can move over when next edited.
 

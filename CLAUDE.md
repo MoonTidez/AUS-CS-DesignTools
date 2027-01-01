@@ -23,10 +23,11 @@ skill, follow this repository. The skill predates `lib/`.
 | Path | Holds |
 |---|---|
 | `index.html` | home page |
-| `raster.html`, `video.html`, `pie-generator.html`, `contour.html` | one tool per file |
+| `raster.html`, `video.html`, `pie-generator.html`, `contour.html`, `scatter.html` | one tool per file |
 | `event-form.html` | standalone event intake form |
 | `lib/brand.css` | fonts, `:root` tokens, layout, controls |
 | `lib/brand.js` | palettes, controls, export, PNG sizing, tool list and tabs |
+| `lib/rotate3d.js` | 3D rotation maths, and the sliders, drag and keys that drive it |
 | `lib/icons.js` | the Phosphor icons in use |
 | `lib/mp4.js` | MP4 writing and encoding |
 | `lib/licences.js` | licence texts for the Licences panel |

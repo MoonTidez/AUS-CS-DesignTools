@@ -7,24 +7,6 @@
 <link rel="stylesheet" href="lib/brand.css">
 <style>
 /* Grid Raster only — shared styles live in lib/brand.css. */
-/* ---- drop zone ---- */
-.drop{
-  position:relative;
-  border:1px solid var(--color-line-strong);
-  padding:var(--space-5) var(--space-3);
-  text-align:center;cursor:pointer;color:var(--color-muted);
-  background-color:var(--color-surface);
-  background-image:
-    linear-gradient(var(--color-line) 1px,transparent 1px),
-    linear-gradient(90deg,var(--color-line) 1px,transparent 1px);
-  background-size:14px 14px;background-position:center;
-}
-.drop:hover,.drop.over{border-color:var(--color-accent);color:var(--color-accent)}
-.drop.over{background-color:var(--color-sunk)}
-.drop strong{display:block;color:var(--color-text);font-weight:500}
-.drop span{position:relative;background:var(--color-surface);padding:0 var(--space-2)}
-.filemeta{margin-top:var(--space-2);font-family:var(--font-mono);font-size:11px;color:var(--color-muted)}
-.filemeta b{color:var(--color-text);font-weight:500}
 </style>
 </head>
 <body>
@@ -34,7 +16,7 @@
   <span class="arrow">&#8594;</span>
   <span>Grid Raster</span>
   <span class="spacer"></span>
-  <span class="dim" id="buildStamp">Build 14</span>
+  <span class="dim" id="buildStamp">Build 15</span>
 </header>
 
 <div class="app">
@@ -677,17 +659,7 @@ $('gamma').oninput = e => {
 };
 
 /* --- input --- */
-const drop = $('drop');
-drop.onclick = () => $('file').click();
-drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } };
-$('file').onchange = e => loadFile(e.target.files[0]);
-['dragenter','dragover'].forEach(ev => window.addEventListener(ev, e => {
-  e.preventDefault(); drop.classList.add('over');
-}));
-['dragleave','drop'].forEach(ev => window.addEventListener(ev, e => {
-  e.preventDefault(); if (ev === 'drop' || e.target === document.body) drop.classList.remove('over');
-}));
-window.addEventListener('drop', e => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); });
+CS.dropZone($('drop'), $('file'), loadFile);
 window.addEventListener('paste', e => {
   const items = [...(e.clipboardData?.items || [])];
   const imageItem = items.find(i => i.kind === 'file' && i.type.startsWith('image/'));
