@@ -302,6 +302,64 @@ button.action:focus-visible{outline:2px solid var(--color-accent);outline-offset
 .group .notice{margin-top:var(--space-2)}
 .stage .notice{margin:var(--space-3) var(--space-4) 0}
 
+/* ---- drop zone ---- */
+.drop{
+  position:relative;
+  border:1px solid var(--color-line-strong);
+  padding:var(--space-5) var(--space-3);
+  text-align:center;cursor:pointer;color:var(--color-muted);
+  background-color:var(--color-surface);
+  background-image:
+    linear-gradient(var(--color-line) 1px,transparent 1px),
+    linear-gradient(90deg,var(--color-line) 1px,transparent 1px);
+  background-size:14px 14px;background-position:center;
+}
+.drop:hover,.drop.over{border-color:var(--color-accent);color:var(--color-accent)}
+.drop.over{background-color:var(--color-sunk)}
+.drop strong{display:block;color:var(--color-text);font-weight:500}
+.drop span{position:relative;background:var(--color-surface);padding:0 var(--space-2)}
+.filemeta{margin-top:var(--space-2);font-family:var(--font-mono);font-size:11px;color:var(--color-muted)}
+.filemeta b{color:var(--color-text);font-weight:500}
+
+/* ---- checkbox: square box, Phosphor tick ---- */
+.check{display:flex;align-items:center;gap:var(--space-2);font-size:12px;cursor:pointer}
+.check .box{position:relative;flex:none;width:18px;height:18px}
+.check input{
+  -webkit-appearance:none;appearance:none;display:block;width:18px;height:18px;margin:0;cursor:pointer;
+  border:1px solid var(--color-line-strong);border-radius:0;background:var(--color-surface);
+}
+.check input:checked{background:var(--color-accent)}
+.check input:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+.check .icon{position:absolute;left:2px;top:2px;width:14px;height:14px;color:var(--white);pointer-events:none}
+.check input:not(:checked)+span{display:none}
+.check+.field{margin-top:var(--space-3)}
+
+button.action:has(.icon){display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}
+button.action .icon{width:14px;height:14px}
+.wide{width:100%}
+em.readout{font-style:normal;color:var(--color-muted)}
+.field.flush{margin-bottom:0}
+
+/* ---- 3D view: fills the stage, drag to turn (lib/rotate3d.js) ---- */
+.viewport.view3d{position:relative;padding:0;overflow:hidden}
+.viewport.transparent{
+  background-color:var(--color-surface);
+  background-image:linear-gradient(45deg,var(--color-line) 25%,transparent 25%,transparent 75%,var(--color-line) 75%),
+                   linear-gradient(45deg,var(--color-line) 25%,transparent 25%,transparent 75%,var(--color-line) 75%);
+  background-size:16px 16px;background-position:0 0,8px 8px;
+}
+.view3d #preview{
+  position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;outline:0;
+  cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;
+}
+.view3d #preview:focus-visible{outline:2px solid var(--color-accent);outline-offset:-2px}
+.view3d #preview.dragging,.view3d #preview.dragging *{cursor:grabbing}
+.hint{
+  flex:none;padding:var(--space-3) 120px var(--space-3) var(--space-4);
+  border-top:1px solid var(--color-line);
+  font-family:var(--font-mono);font-size:11px;color:var(--color-muted);
+}
+
 /* ---- licence viewer ---- */
 .lic-link{
   position:fixed;right:var(--space-4);bottom:var(--space-3);z-index:20;

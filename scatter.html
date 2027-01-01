@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volume Scatter — Career Services</title>
+<link rel="stylesheet" href="lib/brand.css">
+<style>
+/* Volume Scatter only — shared styles live in lib/brand.css. */
+.readout.block{margin-top:var(--space-2);white-space:normal}
+.more{margin-top:var(--space-3)}
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <span>Career Services</span>
+  <span class="arrow">&#8594;</span>
+  <span>Volume Scatter</span>
+  <span class="spacer"></span>
+  <span class="dim" id="buildStamp">Build 2</span>
+</header>
+
+<div class="app">
+  <aside class="panel">
+
+    <section class="group">
+      <h2>Object</h2>
+      <div class="drop" id="drop" tabindex="0" role="button">
+        <strong>Drop an SVG</strong>
+        <span>paste, or click to browse</span>
+      </div>
+      <input type="file" id="file" accept=".svg,image/svg+xml" hidden>
+      <div class="filemeta" id="filemeta"></div>
+      <div class="notice" id="fileError" role="alert" hidden></div>
+    </section>
+
+    <section class="group">
+      <h2>Volume</h2>
+      <div class="field">
+        <div class="seg" id="volume">
+          <button type="button" data-v="cube" aria-pressed="false">Cube</button>
+          <button type="button" data-v="box" aria-pressed="false">Box</button>
+          <button type="button" data-v="sphere" aria-pressed="true">Sphere</button>
+        </div>
+      </div>
+      <div data-for="cube"><div class="field" data-slider="side"></div></div>
+      <div data-for="box">
+        <div class="field" data-slider="boxW"></div>
+        <div class="field" data-slider="boxH"></div>
+        <div class="field" data-slider="boxD"></div>
+      </div>
+      <div data-for="sphere"><div class="field" data-slider="diameter"></div></div>
+      <div class="field toggle" style="margin-top:var(--space-4)">
+        <label for="outline">Volume outline <em class="readout">preview only</em></label>
+        <button class="switch" id="outline" type="button" aria-pressed="true" aria-label="Volume outline"></button>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2>Nodes</h2>
+      <div class="field" data-slider="count"></div>
+      <div class="field">
+        <div data-slider="scatter"></div>
+        <div class="readout block" id="gridNote" hidden></div>
+      </div>
+      <div class="field" data-slider="spread"></div>
+      <div class="field" data-slider="soft"></div>
+      <div class="field" data-slider="gap"></div>
+      <div class="notice" id="gapNotice" hidden></div>
+      <button class="action ghost wide" id="shuffle" type="button">Shuffle</button>
+    </section>
+
+    <section class="group">
+      <h2>Scale</h2>
+      <div class="field" data-slider="size"></div>
+      <div class="field" data-slider="persp"></div>
+      <div class="field" data-slider="fade"></div>
+      <div class="field">
+        <label class="check"><span class="box"><input type="checkbox" id="sizeOn"><span data-icon="check"></span></span>Random size</label>
+        <div class="field" id="sizeField" data-slider="sizeVary" hidden></div>
+      </div>
+      <div class="field">
+        <label class="check"><span class="box"><input type="checkbox" id="turnOn"><span data-icon="check"></span></span>Random rotation</label>
+        <div class="field" id="turnField" data-slider="turnVary" hidden></div>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2>Connections</h2>
+      <div class="field flush">
+        <label class="check"><span class="box"><input type="checkbox" id="linksOn"><span data-icon="check"></span></span>Connect nearby nodes</label>
+      </div>
+      <div class="more" id="linksField" hidden>
+        <div class="field" data-slider="weight"></div>
+        <div class="field">
+          <div class="field-head"><label id="lineLabel">Line colour</label></div>
+          <div class="select" id="lineSelect"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2>Clear zone</h2>
+      <div class="field flush">
+        <label class="check"><span class="box"><input type="checkbox" id="zoneOn"><span data-icon="check"></span></span>Keep the middle empty</label>
+      </div>
+      <div class="more" id="zoneField" hidden>
+        <div class="field" data-slider="zoneW"></div>
+        <div class="field" data-slider="zoneH"></div>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2>Rotation</h2>
+      <div class="field">
+        <div class="field-head"><label for="rotX">X <em class="readout">tilt</em></label><span class="readout" id="rotXOut"></span></div>
+        <div class="slider"><input type="range" id="rotX" min="-180" max="180" step="0.1"></div>
+      </div>
+      <div class="field">
+        <div class="field-head"><label for="rotY">Y <em class="readout">spin</em></label><span class="readout" id="rotYOut"></span></div>
+        <div class="slider"><input type="range" id="rotY" min="-180" max="180" step="0.1"></div>
+      </div>
+      <div class="field">
+        <div class="field-head"><label for="rotZ">Z <em class="readout">roll</em></label><span class="readout" id="rotZOut"></span></div>
+        <div class="slider"><input type="range" id="rotZ" min="-180" max="180" step="0.1"></div>
+      </div>
+      <button class="action ghost wide" id="resetRotation" type="button"><span data-icon="arrow-counter-clockwise"></span>Reset rotation</button>
+    </section>
+
+    <section class="group">
+      <h2>Export</h2>
+      <div class="field">
+        <div class="field-head"><label id="bgLabel">Background <em class="readout">preview only</em></label></div>
+        <div class="select" id="bgSelect"></div>
+      </div>
+      <div class="field">
+        <div class="field-head"><label>PNG size</label></div>
+        <div class="seg" id="pngIntent">
+          <button type="button" data-v="screen" aria-pressed="false">Screen</button>
+          <button type="button" data-v="print" aria-pressed="true">Print</button>
+          <button type="button" data-v="max" aria-pressed="false">Max</button>
+        </div>
+        <div class="readout block" id="pngOut"></div>
+      </div>
+      <div class="field">
+        <div class="field-head"><label>SVG file</label><span class="readout" id="svgOut"></span></div>
+        <div class="notice" id="heavyNotice" hidden></div>
+      </div>
+    </section>
+
+  </aside>
+
+  <main class="stage">
+    <div class="stage-bar">
+      <span class="stat" id="statNodes"></span>
+      <span class="stat" id="statLines" hidden></span>
+      <span class="stat" id="statSize"></span>
+      <span class="spacer"></span>
+      <button class="action ghost" id="exportPng" type="button"><span data-icon="download-simple"></span>PNG</button>
+      <button class="action" id="exportSvg" type="button"><span data-icon="download-simple"></span>SVG</button>
+    </div>
+    <div class="notice" id="emptyNotice" hidden>The clear zone hides every node. Make it smaller to export.</div>
+    <div class="viewport view3d">
+      <canvas id="preview" tabindex="0" role="application"
+              aria-label="3D view. Arrow keys rotate by 1 degree, or 15 degrees with Shift."></canvas>
+    </div>
+    <div class="hint">Drag to spin and tilt. Hold Shift to snap to 15&#176;.</div>
+  </main>
+</div>
+
+<script src="lib/licences.js"></script>
+<script src="lib/icons.js"></script>
+<script src="lib/brand.js"></script>
+<script src="lib/rotate3d.js"></script>
+<script>
+/* ============================================================================
+   Volume Scatter — Department of Career Services
+   Fully client-side. Palette, controls, export and licences come from
+   lib/brand.js, rotation from lib/rotate3d.js; logic below is grouped as
+   random / layout / projection / svg import / renderers / ui.
+
+   The pipeline:
+     layout(p)            where every node sits in 3D, and which are linked.
+                          Doesn't depend on the rotation.
+     project(lay, p, objects)  the layout seen from one angle: a flat list of links
+                          and nodes, farthest first.
+     drawScene / buildSVG paint that list on a canvas, or write it as SVG.
+
+   Object space: x right, y up, z towards the viewer, origin at the centre of
+   the volume, millimetres. Nodes are points in 3D; the artwork on them always
+   faces the viewer. It is only ever scaled evenly and turned in the plane of
+   the screen, never tilted or distorted, whatever the rotation.
+
+   ---- Later: more than one object ----
+   state.objects is already a list, and every node carries `object`, its index
+   in that list. Sprites, export and ids (object-1, object-2 …) follow the
+   index. To mix several SVGs:
+     1. in loadSVG(), push to state.objects instead of replacing the first one,
+        and pass importSVG() a different number for each object (its index + 1).
+        The number makes the ids unique; two objects with the same number clash;
+     2. build a small list UI with a share for each object;
+     3. in layout(), pick `object` from those shares, using
+        rand(seed, i, CH.object) so each node keeps its pick, and add the shares
+        to LAYOUT_KEYS, or the cached layout won't notice them change.
+
+   ---- Later: rotating MP4 ----
+   Load lib/mp4.js and follow exportMp4() in pie-generator.html. For frame i of
+   n, draw
+     project(lay, { ...p, rotation: { ...p.rotation, y: p.rotation.y + 360 * i / n } }, objects)
+   with drawScene(). Compute `lay` once. The artwork stays flat to the viewer
+   because project() only moves and scales it. Three things to watch:
+     - use one fixed frame for the whole turn: viewExtent(p, lay, objects) is
+       the half-size that fits every angle. Don't use scene.bounds, which
+       changes as the volume turns;
+     - MP4 has no transparency, so paint state.paper first;
+     - the clear zone hides nodes as they cross it, so they will blink out.
+       Fade them near its edge, or leave the zone out of the video.
+   ========================================================================= */
+const { $ } = CS;
+
+/* ---- constants (tune here, not in the UI) ------------------------------- */
+const MM_PER_PT = 25.4 / 72;
+const START_ROTATION = { x: 18, y: 28, z: 0 };
+const SOFT_REACH  = 0.5;     // softest edge: nodes drift up to this share past the boundary
+const MAX_PERSP   = 0.85;    // 1 would put the camera at the farthest point a node can reach
+const MAX_LINKS   = 3;       // connections per node, counting both directions
+const NEIGHBOURS  = 6;       // links go to a random pick from this many nearest nodes
+const GAP_TRIES   = 12;      // spots tried per node before minimum spacing gives up
+const HEAVY_SHAPES = 20000;  // shapes in the SVG above which Illustrator gets slow
+const HEAVY_BYTES  = 20e6;
+
+/* key: [label, min, max, step, start, readout] */
+const mm = v => `${v} <em>mm</em>`;
+const pct = v => `${v}%`;
+const SLIDERS = {
+  side:     ['Side', 10, 500, 1, 160, mm],
+  boxW:     ['Width', 10, 500, 1, 240, mm],
+  boxH:     ['Height', 10, 500, 1, 120, mm],
+  boxD:     ['Depth', 10, 500, 1, 120, mm],
+  diameter: ['Diameter', 10, 500, 1, 200, mm],
+  count:    ['Count', 1, 2000, 1, 300, v => String(v)],
+  scatter:  ['Arrangement', 0, 100, 1, 100, v => v === 0 ? 'Grid' : v === 100 ? 'Random' : `${v}% <em>random</em>`],
+  spread:   ['Concentration', -100, 100, 1, 0, v => v ? `${Math.abs(v)}% <em>${v < 0 ? 'to centre' : 'to edge'}</em>` : 'Even'],
+  soft:     ['Edge softness', 0, 100, 1, 0, v => v ? pct(v) : '0% <em>hard</em>'],
+  gap:      ['Minimum spacing', 0, 50, 0.5, 0, v => v ? mm(v) : 'Off'],
+  size:     ['Object size', 1, 100, 0.5, 10, mm],
+  persp:    ['Perspective', 0, 100, 1, 60, v => v ? pct(v) : '0% <em>flat</em>'],
+  fade:     ['Depth fade', 0, 95, 1, 0, v => v ? pct(v) : 'Off'],
+  sizeVary: ['Variation', 0, 90, 1, 50, v => `&#177;${v}%`],
+  turnVary: ['Variation', 0, 180, 1, 180, v => `&#177;${v}&#176;`],
+  weight:   ['Line thickness', 0.25, 12, 0.25, 1, v => `${v} <em>pt</em>`],
+  zoneW:    ['Width', 5, 500, 1, 100, mm],
+  zoneH:    ['Height', 5, 500, 1, 40, mm]
+};
+
+/* ============================================================================
+   random — pure. A hash, not a sequence: each node has its own numbers, one per
+   channel, so changing one setting never reshuffles the others.
+   ========================================================================= */
+const CH = { a: 0, b: 1, c: 2, edge1: 3, edge2: 4, size: 5, turn: 6, links: 7, object: 8, pick: 16 };
+function rand(seed, i, channel) {
+  let h = seed ^ Math.imul(i + 1, 0x9E3779B1) ^ Math.imul(channel + 1, 0x85EBCA77);
+  h = Math.imul(h ^ h >>> 16, 0x7FEB352D);
+  h = Math.imul(h ^ h >>> 15, 0x846CA68B);
+  return ((h ^ h >>> 16) >>> 0) / 4294967296;
+}
+
+/* ============================================================================
+   layout — pure
+   ========================================================================= */
+const TAU = Math.PI * 2;
+
+/* Half-sizes of the volume along x, y and z. */
+function halfAxes(p) {
+  if (p.volume === 'box') return [p.boxW / 2, p.boxH / 2, p.boxD / 2];
+  const r = (p.volume === 'cube' ? p.side : p.diameter) / 2;
+  return [r, r, r];
+}
+/* Radius of the sphere that holds the volume at any angle. */
+const reach = p => p.volume === 'sphere' ? p.diameter / 2 : Math.hypot(...halfAxes(p));
+
+/* Node i's place in an even random spread, in a volume of half-size 1. */
+function randomPoint(p, i) {
+  const a = rand(p.seed, i, CH.a), b = rand(p.seed, i, CH.b), c = rand(p.seed, i, CH.c);
+  if (p.volume !== 'sphere') return [2 * a - 1, 2 * b - 1, 2 * c - 1];
+  const y = 2 * a - 1, r = Math.sqrt(1 - y * y), t = Math.cbrt(c);
+  return [t * r * Math.cos(TAU * b), t * y, t * r * Math.sin(TAU * b)];
+}
+
+/* Move a point of the even spread to where it belongs, in mm. Split it into a
+   direction to the boundary and a distance t along it (0 centre, 1 boundary),
+   then bend t: a power pulls nodes in or pushes them out, and the soft edge
+   scatters them about where they are. Nodes glide as the sliders move, and a
+   cube stays a cube. */
+function bend(p, half, i, q) {
+  const t = (p.volume === 'sphere' ? Math.hypot(...q) : Math.max(...q.map(Math.abs))) || 1e-9;
+  const k = Math.pow(p.spread < 0 ? 5 : 0.06, Math.abs(p.spread) / 100);
+  const drift = rand(p.seed, i, CH.edge1) + rand(p.seed, i, CH.edge2) - 1;   // -1…1, mostly near 0
+  const to = Math.pow(t, k) * (1 + SOFT_REACH * p.soft / 100 * drift);
+  return q.map((v, j) => v / t * to * half[j]);
+}
+
+/* The fullest complete grid of at most n points, in a volume of half-size 1. */
+function gridPoints(volume, half, n) {
+  if (volume === 'sphere') {
+    // A cubic lattice cut to a ball, with either a point or a gap at the centre.
+    const ball = (f, off) => {
+      const pts = [], m = Math.ceil(f) + 1;
+      for (let x = -m; x <= m; x++) for (let y = -m; y <= m; y++) for (let z = -m; z <= m; z++) {
+        const q = [x + off, y + off, z + off];
+        if (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] <= f * f) pts.push(q);
+      }
+      return pts;
+    };
+    const best = [0, 0.5].map(off => {
+      let lo = 0, hi = Math.cbrt(n) + 2;               // radius in lattice steps
+      for (let s = 0; s < 24; s++) { const mid = (lo + hi) / 2; if (ball(mid, off).length <= n) lo = mid; else hi = mid; }
+      return ball(lo, off);
+    }).sort((a, b) => b.length - a.length)[0];
+    const r = Math.max(...best.map(q => Math.hypot(...q))) || 1;
+    return best.map(q => q.map(v => v / r));
+  }
+  // Steps as close to equal along each side as whole numbers allow.
+  let lo = 0, hi = n;                                  // steps per mm of half-side
+  for (let s = 0; s < 50; s++) { const mid = (lo + hi) / 2; if (half.reduce((m, h) => m * (h * mid + 1), 1) <= n) lo = mid; else hi = mid; }
+  const near = half.map(h => [Math.floor(h * lo + 1), Math.floor(h * lo + 1) + 1]);
+  let best = [1, 1, 1];
+  for (const x of near[0]) for (const y of near[1]) for (const z of near[2]) {
+    if (x * y * z <= n && x * y * z > best[0] * best[1] * best[2]) best = [x, y, z];
+  }
+  const at = (i, m) => m === 1 ? 0 : 2 * i / (m - 1) - 1, pts = [];
+  for (let x = 0; x < best[0]; x++) for (let y = 0; y < best[1]; y++) for (let z = 0; z < best[2]; z++) {
+    pts.push([at(x, best[0]), at(y, best[1]), at(z, best[2])]);
+  }
+  return pts;
+}
+
+/* Pair two equally long lists of points so that partners are close: halve both
+   along x, then y, then z, and repeat. → for each point of a, its partner in b.
+   Close partners matter: between distant ones, half way would be a clump in
+   the middle of the volume. */
+function pairUp(a, b) {
+  const out = new Array(a.length);
+  (function split(ia, ib, axis) {
+    if (ia.length < 2) { if (ia.length) out[ia[0]] = b[ib[0]]; return; }
+    ia.sort((i, j) => a[i][axis] - a[j][axis]); ib.sort((i, j) => b[i][axis] - b[j][axis]);
+    const m = ia.length >> 1, next = (axis + 1) % 3;
+    split(ia.slice(0, m), ib.slice(0, m), next); split(ia.slice(m), ib.slice(m), next);
+  })(a.map((_, i) => i), b.map((_, i) => i), 0);
+  return out;
+}
+
+const dist2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+
+/* → { nodes: [{ pos, size, turn, object }], links: [[i, j]], fitted, grid }
+   fitted is how many nodes the minimum spacing let in; grid is how many a full
+   grid holds (0 when the arrangement is fully random). */
+function layout(p) {
+  const half = halfAxes(p), gap2 = p.gap * p.gap, mix = p.scatter / 100;
+  let spots = [];                                      // { i, q: even spread, pos: mm }
+  const tries = p.gap ? p.count * GAP_TRIES : p.count;
+  for (let i = 0; i < tries && spots.length < p.count; i++) {
+    const q = randomPoint(p, i), pos = bend(p, half, i, q);
+    if (p.gap && spots.some(s => dist2(s.pos, pos) < gap2)) continue;
+    spots.push({ i, q, pos });
+  }
+  const fitted = spots.length;
+  let grid = 0;
+  if (mix < 1) {
+    // Slide each node from its grid point towards its random place. Nodes that
+    // don't fit a complete grid join one by one as the order loosens.
+    const sites = gridPoints(p.volume, half, fitted);
+    grid = sites.length;
+    const home = pairUp(spots.slice(0, grid).map(s => s.q), sites);
+    spots = spots.slice(0, grid + Math.floor((fitted - grid) * mix));
+    home.forEach((h, n) => {
+      const s = spots[n];
+      s.pos = bend(p, half, s.i, h.map((v, j) => v + (s.q[j] - v) * mix));
+    });
+  }
+  const nodes = spots.map(({ i, pos }) => ({
+    pos, object: 0,        // later: pick from state.objects by share — see the note at the top
+    size: p.size * (p.sizeOn ? 1 + p.sizeVary / 100 * (2 * rand(p.seed, i, CH.size) - 1) : 1),
+    turn: p.turnOn ? p.turnVary * Math.PI / 180 * (2 * rand(p.seed, i, CH.turn) - 1) : 0
+  }));
+  return { nodes, links: p.linksOn ? connect(nodes, p.seed) : [], fitted, grid };
+}
+
+/* Each node asks for 1 to MAX_LINKS links to random picks from its nearest
+   neighbours. The cap holds at both ends, so some nodes get fewer. */
+function connect(nodes, seed) {
+  const degree = new Uint8Array(nodes.length), seen = new Set(), links = [];
+  nodes.forEach((n, i) => {
+    const want = 1 + Math.floor(rand(seed, i, CH.links) * MAX_LINKS);
+    if (degree[i] >= want) return;
+    const near = [];                                   // [distance², index], closest first
+    for (let j = 0; j < nodes.length; j++) {
+      if (j === i) continue;
+      const d = dist2(n.pos, nodes[j].pos);
+      if (near.length === NEIGHBOURS && d >= near[NEIGHBOURS - 1][0]) continue;
+      let at = near.length;
+      while (at && near[at - 1][0] > d) at--;
+      near.splice(at, 0, [d, j]);
+      if (near.length > NEIGHBOURS) near.pop();
+    }
+    near.map(([, j], r) => [rand(seed, i, CH.pick + r), j]).sort((a, b) => a[0] - b[0]).forEach(([, j]) => {
+      const key = Math.min(i, j) * nodes.length + Math.max(i, j);
+      if (degree[i] >= want || degree[j] >= MAX_LINKS || seen.has(key)) return;
+      seen.add(key); degree[i]++; degree[j]++;
+      links.push([i, j]);
+    });
+  });
+  return links;
+}
+
+/* ============================================================================
+   projection — pure. Screen space: millimetres, y down, origin at the centre.
+   Things at the centre of the volume keep their true size.
+   ========================================================================= */
+
+/* Distance from the centre to the camera; always beyond the farthest drift. */
+const cameraDistance = p => p.persp ? reach(p) * (1 + SOFT_REACH) / (MAX_PERSP * p.persp / 100) : Infinity;
+const scaleAt = (z, D) => D === Infinity ? 1 : D / (D - z);
+
+/* Does a line from a to b come within `pad` of the box |x| ≤ w, |y| ≤ h? */
+function crossesBox(a, b, w, h, pad) {
+  let t0 = 0, t1 = 1;
+  for (const [s, d, lim] of [[a.x, b.x - a.x, w + pad], [a.y, b.y - a.y, h + pad]]) {
+    if (!d) { if (Math.abs(s) >= lim) return false; continue; }
+    const u = (-lim - s) / d, v = (lim - s) / d;
+    t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v));
+  }
+  return t0 < t1;
+}
+
+/* → { items, nodes, links, bounds }. items is the painting order: each link
+   sits just behind the farther of its two nodes. bounds are half-sizes, even
+   about the centre, so the clear zone stays centred in the exported file.
+   The clear zone is a hole in the picture, not in the volume: a 3D hole would
+   still have nodes in front of it and behind it. */
+function project(lay, p, objects) {
+  const M = CS.rotationMatrix(p.rotation), D = cameraDistance(p);
+  const zw = p.zoneW / 2, zh = p.zoneH / 2;
+  // Depth fade: solid at the front of the volume, 1 - fade at the back.
+  // Opacity only; the artwork's colours are never changed.
+  const deep = p.volume === 'sphere' ? reach(p) : halfAxes(p).reduce((d, h, j) => d + h * Math.abs(M[2][j]), 0);
+  const alphaAt = z => 1 - p.fade / 100 * Math.min(1, Math.max(0, (deep - z) / (2 * deep)));
+  const seen = lay.nodes.map(n => {
+    const [x, y, z] = CS.rotate(M, n.pos), k = scaleAt(z, D), s = n.size * k, o = objects[n.object];
+    const c = Math.abs(Math.cos(n.turn)), q = Math.abs(Math.sin(n.turn));
+    const hw = s / 2 * (c * o.w + q * o.h), hh = s / 2 * (q * o.w + c * o.h);
+    return { x: x * k, y: -y * k, z, k, s, alpha: alphaAt(z), hw, hh, turn: n.turn, object: n.object, links: [],
+             hidden: p.zoneOn && Math.abs(x * k) < zw + hw && Math.abs(y * k) < zh + hh };
+  });
+  let links = 0;
+  const bounds = { x: 0, y: 0 };
+  const grow = (n, hw, hh) => {
+    bounds.x = Math.max(bounds.x, Math.abs(n.x) + hw);
+    bounds.y = Math.max(bounds.y, Math.abs(n.y) + hh);
+  };
+  for (const [i, j] of lay.links) {
+    const a = seen[i], b = seen[j], wa = p.weightMM * a.k / 2, wb = p.weightMM * b.k / 2;
+    if (a.hidden || b.hidden || p.zoneOn && crossesBox(a, b, zw, zh, Math.max(wa, wb))) continue;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 1e-6) continue;                          // one behind the other
+    const nx = -(b.y - a.y) / len, ny = (b.x - a.x) / len;
+    (a.z < b.z ? a : b).links.push({ alpha: (a.alpha + b.alpha) / 2, quad: [           // tapers with distance
+      [a.x + nx * wa, a.y + ny * wa], [b.x + nx * wb, b.y + ny * wb],
+      [b.x - nx * wb, b.y - ny * wb], [a.x - nx * wa, a.y - ny * wa]] });
+    grow(a, wa, wa); grow(b, wb, wb);
+    links++;
+  }
+  const nodes = seen.filter(n => !n.hidden).sort((a, b) => a.z - b.z);
+  nodes.forEach(n => grow(n, n.hw, n.hh));
+  return { items: nodes.flatMap(n => [...n.links, n]), nodes: nodes.length, links, bounds };
+}
+
+/* Farthest from the centre that a point at radius r can appear, at any angle. */
+const edgeAt = (r, D) => D === Infinity ? r : D * r / Math.sqrt(D * D - r * r);
+
+/* Half-size of a square frame that fits the volume and every node at any angle.
+   It doesn't depend on the rotation, so the view holds still while it turns. */
+function viewExtent(p, lay, objects) {
+  const D = cameraDistance(p);
+  return 1.03 * lay.nodes.reduce((max, n) => {
+    const r = Math.hypot(...n.pos), o = objects[n.object];
+    return Math.max(max, edgeAt(r, D) + n.size / 2 * scaleAt(r, D) * (n.turn ? Math.hypot(o.w, o.h) : 1));
+  }, edgeAt(reach(p), D));
+}
+
+/* Edges of the volume as polylines in object space. */
+function volumeLines(p) {
+  const [a, b, c] = halfAxes(p);
+  if (p.volume === 'sphere') {
+    const ring = f => Array.from({ length: 73 }, (_, i) => f(a * Math.cos(TAU * i / 72), a * Math.sin(TAU * i / 72)));
+    return [ring((u, v) => [u, 0, v]), ring((u, v) => [u, v, 0]), ring((u, v) => [0, u, v])];
+  }
+  const at = (x, y, z) => [x * a, y * b, z * c], S = [-1, 1];
+  return S.flatMap(u => S.flatMap(v => [
+    [at(-1, u, v), at(1, u, v)], [at(u, -1, v), at(u, 1, v)], [at(u, v, -1), at(u, v, 1)]]));
+}
+
+/* ============================================================================
+   svg import — turns a file into a self-contained group that can be repeated.
+   Colours are never touched. What does change:
+     - scripts, animation, editor data and links to other files are removed;
+     - <style> rules are written onto the elements they apply to, so they can't
+       leak onto other artwork and Illustrator reads them reliably;
+     - ids get a prefix, so several objects can share one file.
+   ========================================================================= */
+const SVG_NS = 'http://www.w3.org/2000/svg', XLINK_NS = 'http://www.w3.org/1999/xlink';
+const DROP_TAGS = 'script,foreignObject,style,title,desc,metadata,animate,animateTransform,animateMotion,animateColor,set';
+const NOT_DRAWN = 'defs,symbol,clipPath,mask,pattern,marker';
+const PX_PER = { px: 1, mm: 96 / 25.4, cm: 96 / 2.54, in: 96, pt: 4 / 3, pc: 16 };
+
+function toPx(text) {
+  const m = /^\s*([\d.]+(?:e[-+]?\d+)?)\s*(px|mm|cm|in|pt|pc)?\s*$/i.exec(text || '');
+  return m ? +m[1] * PX_PER[(m[2] || 'px').toLowerCase()] : 0;
+}
+
+/* Apply <style> rules by hand, in cascade order. Rules inside @media are
+   skipped: they describe other viewing conditions, such as dark mode. */
+function inlineStyles(root) {
+  const css = [...root.querySelectorAll('style')].map(s => s.textContent).join('\n');
+  if (!css.trim()) return;
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(css);
+  const weight = s => {
+    const n = re => (s.match(re) || []).length;
+    return n(/#[\w-]+/g) * 1e4 + n(/\.[\w-]+|\[[^\]]*\]|:(?!:)[\w-]+/g) * 100 + n(/(^|[\s>+~])[a-z][\w-]*/gi);
+  };
+  const rules = [...sheet.cssRules].filter(r => r.selectorText)
+    .flatMap(r => r.selectorText.split(',').map(s => ({ s: s.trim(), style: r.style, w: weight(s) })))
+    .sort((a, b) => a.w - b.w);                        // stable, so later rules win ties
+  [root, ...root.querySelectorAll('*')].forEach(el => {
+    if (!el.style) return;
+    const own = new Map([...el.style].map(k => [k, el.style.getPropertyPriority(k)]));
+    for (const r of rules) {
+      let hit = false;
+      try { hit = el.matches(r.s); } catch (e) { /* a selector this browser can't parse */ }
+      if (!hit) continue;
+      for (const k of r.style) {
+        const imp = r.style.getPropertyPriority(k);
+        if (own.get(k) === 'important' || own.has(k) && !imp) continue;            // style="" wins
+        if (el.style.getPropertyPriority(k) === 'important' && !imp) continue;
+        el.style.setProperty(k, r.style.getPropertyValue(k), imp);
+      }
+    }
+  });
+}
+
+/* Lengths in % are shares of the file's own frame, which is about to go. */
+function fixPercentages(root, box) {
+  const along = { x: box.w, width: box.w, cx: box.w, x1: box.w, x2: box.w, rx: box.w,
+                  y: box.h, height: box.h, cy: box.h, y1: box.h, y2: box.h, ry: box.h,
+                  r: Math.hypot(box.w, box.h) / Math.SQRT2 };
+  root.querySelectorAll('rect,circle,ellipse,line,image,use,text,svg').forEach(el => {
+    if (el.closest('pattern') || el.parentNode.closest('svg') !== root) return;
+    for (const k in along) {
+      const v = el.getAttribute(k);
+      if (v && v.trim().endsWith('%')) el.setAttribute(k, parseFloat(v) / 100 * along[k]);
+    }
+  });
+}
+
+/* Remove anything active or external, and prefix ids. prefix is ours: no escaping needed. */
+function cleanTree(root, prefix) {
+  [...root.querySelectorAll('*')].forEach(el => {
+    if (el.namespaceURI !== SVG_NS || el.matches(DROP_TAGS)) el.remove();
+  });
+  root.querySelectorAll('image').forEach(el => {       // linked pictures can't travel with the file
+    const ref = el.getAttribute('href') || el.getAttributeNS(XLINK_NS, 'href') || '';
+    if (!/^\s*data:image\//i.test(ref)) el.remove();
+  });
+  const ids = new Set([...root.querySelectorAll('[id]')].map(el => el.id));
+  [root, ...root.querySelectorAll('*')].forEach(el => {
+    [...el.attributes].forEach(at => {
+      const { name, localName, namespaceURI: ns } = at, v = at.value;
+      if (localName === 'href') {
+        el.removeAttributeNode(at);
+        const ref = v.trim();
+        if (ref[0] === '#') el.setAttributeNS(XLINK_NS, 'xlink:href', '#' + prefix + ref.slice(1));
+        else if (/^data:image\//i.test(ref)) el.setAttributeNS(XLINK_NS, 'xlink:href', ref);
+        return;
+      }
+      if (name === 'xmlns' || name.startsWith('xmlns:')) return;
+      if (ns && ns !== 'http://www.w3.org/XML/1998/namespace' || /^on/i.test(name) ||
+          name === 'class' || /^(aria|data)-/.test(name) || name === 'role' || name === 'tabindex') {
+        el.removeAttributeNode(at); return;
+      }
+      if (name === 'id') { at.value = prefix + v; return; }
+      if (/url\(/i.test(v)) at.value = v.replace(/url\(\s*(["']?)(.*?)\1\s*\)/gi, (_, q, ref) =>
+        ref[0] === '#' && ids.has(ref.slice(1)) ? `url(#${prefix}${ref.slice(1)})` : 'none');
+    });
+  });
+}
+
+const frameSVG = (inner, b, w, h) =>
+  `<svg xmlns="${SVG_NS}" xmlns:xlink="${XLINK_NS}" width="${w}" height="${h}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}">${inner}</svg>`;
+
+/* The artwork inside box b as an image, `longest` px on its long side. */
+async function rasterise(markup, b, longest) {
+  const k = longest / Math.max(b.w, b.h);
+  const svg = frameSVG(markup, b, Math.max(1, b.w * k), Math.max(1, b.h * k));
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })), img = new Image();
+  try { img.src = url; await img.decode(); } finally { URL.revokeObjectURL(url); }
+  return img;
+}
+
+/* Shrink box b to the pixels that actually show. Measuring pixels, rather than
+   geometry, gets strokes, clips and masks right. */
+async function visibleBox(markup, b) {
+  for (let pass = 0; pass < 2; pass++) {
+    const img = await rasterise(markup, b, 1024), cv = document.createElement('canvas');
+    const w = cv.width = Math.max(1, Math.round(img.width)), h = cv.height = Math.max(1, Math.round(img.height));
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0, w, h);
+    const px = ctx.getImageData(0, 0, w, h).data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0, i = 3; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
+      if (px[i] < 4) continue;
+      if (x < x0) x0 = x; if (x > x1) x1 = x;
+      if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    if (x1 < 0) return null;
+    const m = pass ? 0 : 4, ux = b.w / w, uy = b.h / h;       // first pass leaves a margin for the second
+    b = { x: b.x + (x0 - m) * ux, y: b.y + (y0 - m) * uy, w: (x1 - x0 + 1 + 2 * m) * ux, h: (y1 - y0 + 1 + 2 * m) * uy };
+  }
+  return b;
+}
+
+/* SVG text → { name, id, markup, box, w, h, shapes, sprite(px) }
+   w and h are the artwork's proportions, longest side 1. */
+async function importSVG(text, name, number) {
+  const root = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
+  if (root.localName !== 'svg' || root.namespaceURI !== SVG_NS || root.querySelector('parsererror')) {
+    throw new Error(`${name} isn't a valid SVG file.`);
+  }
+  const id = `object-${number}`, prefix = `o${number}-`;
+  const vb = (root.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+  let frame = vb.length === 4 && vb.every(isFinite) && vb[2] > 0 && vb[3] > 0
+    ? { x: vb[0], y: vb[1], w: vb[2], h: vb[3] }
+    : { x: 0, y: 0, w: toPx(root.getAttribute('width')), h: toPx(root.getAttribute('height')) };
+  const framed = frame.w > 0 && frame.h > 0;
+
+  inlineStyles(root);
+  if (framed) fixPercentages(root, frame);
+  cleanTree(root, prefix);
+
+  // The file's <svg> becomes a plain group. It keeps its styling: many icon sets
+  // put fill="none" stroke="currentColor" there.
+  const g = document.createElementNS(SVG_NS, 'g');
+  const gone = ['viewBox', 'width', 'height', 'x', 'y', 'version', 'baseProfile', 'id', 'preserveAspectRatio', 'enable-background', 'zoomAndPan'];
+  [...root.attributes].forEach(a => {
+    if (!gone.includes(a.name) && !a.name.startsWith('xmlns')) g.setAttributeNS(a.namespaceURI, a.name, a.value);
+  });
+  ['width', 'height', 'background', 'background-color'].forEach(k => g.style.removeProperty(k));
+  if (!g.getAttribute('style')) g.removeAttribute('style');
+  g.append(...[...root.childNodes].filter(n => n.nodeType === 1));
+
+  // Measure the geometry, off screen.
+  const host = document.createElementNS(SVG_NS, 'svg');
+  host.style.cssText = 'position:absolute;left:0;top:0;width:10px;height:10px;visibility:hidden;pointer-events:none';
+  host.append(g); document.body.append(host);
+  const geo = g.getBBox();
+  host.remove();
+  if (!framed) {
+    const pad = Math.max(geo.width, geo.height) * 0.25 || 1;
+    frame = { x: geo.x - pad, y: geo.y - pad, w: geo.width + 2 * pad, h: geo.height + 2 * pad };
+  }
+  let markup = new XMLSerializer().serializeToString(g)
+    .replace(` xmlns="${SVG_NS}"`, '')                 // the exported file declares it once
+    // Applying <style> rules turns #hex into rgb(); hex is the safer form for Illustrator.
+    .replace(/style="[^"]*"/g, s => s.replace(/rgb\((\d+), (\d+), (\d+)\)/g, (_, ...c) =>
+      '#' + c.slice(0, 3).map(v => (+v).toString(16).padStart(2, '0')).join('').toUpperCase()));
+  const slack = Math.max(frame.w, frame.h) * 0.005;
+  if (framed && (geo.x < frame.x - slack || geo.y < frame.y - slack ||
+      geo.x + geo.width > frame.x + frame.w + slack || geo.y + geo.height > frame.y + frame.h + slack)) {
+    // Something hangs outside the file's frame, where it wouldn't show. Keep it hidden.
+    markup = `<clipPath id="${prefix}frame"><rect x="${frame.x}" y="${frame.y}" width="${frame.w}" height="${frame.h}"/></clipPath>` +
+             `<g clip-path="url(#${prefix}frame)">${markup}</g>`;
+  }
+
+  const box = await visibleBox(markup, frame);
+  if (!box) throw new Error(`${name} has no visible artwork.`);
+  const img = await rasterise(markup, box, 2048), long = Math.max(box.w, box.h);
+  const shapes = [...g.querySelectorAll('path,rect,circle,ellipse,line,polyline,polygon,text,image,use')]
+    .filter(el => !el.closest(NOT_DRAWN)).length;
+  const object = { name, id, markup, box, w: box.w / long, h: box.h / long, shapes };
+
+  // Bitmaps for the canvas at doubling sizes, made when first needed. Drawing
+  // from the next size up keeps small nodes smooth and large ones sharp.
+  const sprites = {};
+  object.sprite = px => {
+    const size = Math.min(8192, 2 ** Math.ceil(Math.log2(Math.max(16, px))));
+    if (!sprites[size]) {
+      const cv = sprites[size] = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(size * object.w)); cv.height = Math.max(1, Math.round(size * object.h));
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    }
+    return sprites[size];
+  };
+  return object;
+}
+
+/* ============================================================================
+   renderers — one scene feeds the preview, the PNG and the SVG
+   ========================================================================= */
+
+/* scale is px per mm; (ox, oy) is the centre of the scene in px. */
+function drawScene(ctx, scene, objects, line, { scale, ox, oy }) {
+  ctx.imageSmoothingQuality = 'high';
+  for (const it of scene.items) {
+    ctx.globalAlpha = it.alpha;
+    if (it.quad) {
+      ctx.setTransform(scale, 0, 0, scale, ox, oy);
+      ctx.fillStyle = line;
+      ctx.beginPath();
+      it.quad.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.fill();
+      continue;
+    }
+    const o = objects[it.object], s = it.s * scale, c = Math.cos(it.turn), q = Math.sin(it.turn);
+    ctx.setTransform(c, q, -q, c, ox + it.x * scale, oy + it.y * scale);
+    ctx.drawImage(o.sprite(s), -s * o.w / 2, -s * o.h / 2, s * o.w, s * o.h);
+  }
+  ctx.globalAlpha = 1;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+const f3 = v => String(+v.toFixed(3));
+const sig = v => String(+v.toPrecision(6));
+
+/* Each object is written once and every node refers to it, which keeps the file
+   small. Farthest first, so stacking in Illustrator matches the preview. */
+function buildSVG(scene, objects, line) {
+  const { x: bx, y: by } = scene.bounds, w = f3(2 * bx), h = f3(2 * by);
+  const used = [...new Set(scene.items.filter(it => !it.quad).map(it => it.object))];
+  const body = scene.items.map(it => {
+    const fade = it.alpha < 0.9995 ? ` opacity="${f3(it.alpha)}"` : '';
+    if (it.quad) return `<path fill="${line}"${fade} d="M${it.quad.map(([x, y]) => f3(x + bx) + ' ' + f3(y + by)).join('L')}Z"/>`;
+    const { box, id } = objects[it.object], u = it.s / Math.max(box.w, box.h);
+    const a = u * Math.cos(it.turn), b = u * Math.sin(it.turn);
+    const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+    const e = it.x + bx - a * cx + b * cy, f = it.y + by - b * cx - a * cy;
+    const use = `<use xlink:href="#${id}" transform="matrix(${[a, b, -b, a].map(sig).join(' ')} ${f3(e)} ${f3(f)})"/>`;
+    return fade ? `<g${fade}>${use}</g>` : use;        // Illustrator ignores opacity on <use> itself
+  });
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    `<svg xmlns="${SVG_NS}" xmlns:xlink="${XLINK_NS}" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">\n` +
+    `<defs>\n${used.map(i => `<g id="${objects[i].id}">${objects[i].markup}</g>`).join('\n')}\n</defs>\n` +
+    `<g id="scatter">\n${body.join('\n')}\n</g>\n</svg>`;
+}
+
+/* ============================================================================
+   UI
+   ========================================================================= */
+/* Shown until the user loads their own file. */
+const SAMPLE = `<svg xmlns="${SVG_NS}" viewBox="0 0 24 24"><path fill="#307FE2" d="M9 0h6v9h9v6h-9v9H9v-9H0V9h9z"/></svg>`;
+
+const newSeed = () => (Math.random() * 2 ** 32) >>> 0;
+const state = {
+  objects: [],             // one for now; see "more than one object" at the top
+  volume: 'sphere', seed: newSeed(),
+  sizeOn: false, turnOn: false, linksOn: false, zoneOn: false, outline: true,
+  rotation: { ...START_ROTATION },
+  line: '#B2B4B2', paper: '#FFFFFF', pngIntent: 'print'
+};
+for (const k in SLIDERS) state[k] = SLIDERS[k][4];
+const params = () => ({ ...state, rotation: { ...state.rotation }, weightMM: state.weight * MM_PER_PT });
+
+/* --- drawing --- */
+const LAYOUT_KEYS = ['volume', 'side', 'boxW', 'boxH', 'boxD', 'diameter', 'seed', 'count', 'scatter', 'spread', 'soft',
+  'gap', 'size', 'sizeOn', 'sizeVary', 'turnOn', 'turnVary', 'linksOn'];
+let cached = { key: '', lay: null };
+function currentLayout(p) {
+  const key = LAYOUT_KEYS.map(k => p[k]).join('|');
+  if (key !== cached.key) cached = { key, lay: layout(p) };
+  return cached.lay;
+}
+
+const token = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+let scene = null, sizeTimer = 0;
+function draw() {
+  if (!state.objects.length) return;
+  const p = params(), lay = currentLayout(p);
+  scene = project(lay, p, state.objects);
+
+  const cv = $('preview'), vp = cv.parentElement, dpr = window.devicePixelRatio || 1;
+  const w = Math.max(1, Math.round(vp.clientWidth * dpr)), h = Math.max(1, Math.round(vp.clientHeight * dpr));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const ctx = cv.getContext('2d'), at = { scale: Math.min(w, h) / 2 / viewExtent(p, lay, state.objects), ox: w / 2, oy: h / 2 };
+  ctx.clearRect(0, 0, w, h);
+  drawScene(ctx, scene, state.objects, p.line, at);
+  drawGuides(ctx, p, at, dpr);
+  vp.style.backgroundColor = state.paper || '';
+  vp.classList.toggle('transparent', !state.paper);
+
+  const { bounds } = scene, none = !scene.nodes, short = p.count - lay.fitted;
+  $('emptyNotice').hidden = !none;
+  $('exportSvg').disabled = $('exportPng').disabled = none;
+  $('gapNotice').hidden = !short;
+  if (short) $('gapNotice').textContent =
+    `Only ${lay.fitted} of ${p.count} nodes fit this far apart. Lower the spacing or enlarge the volume.`;
+  $('gridNote').hidden = p.scatter === 100 || lay.grid === lay.fitted;
+  $('gridNote').innerHTML = `<em>Full grid: ${lay.grid} of ${lay.fitted} nodes. The rest join as it loosens.</em>`;
+  $('statNodes').innerHTML = `Nodes <b>${scene.nodes}</b>`;
+  $('statLines').hidden = !p.linksOn;
+  $('statLines').innerHTML = `Lines <b>${scene.links}</b>`;
+  $('statSize').innerHTML = none ? '' : `Art <b>${(2 * bounds.x).toFixed(0)} &#215; ${(2 * bounds.y).toFixed(0)} mm</b>`;
+  const plan = none ? null : pngSize();
+  $('pngOut').innerHTML = none ? '&#8212;' : `${plan.w} &#215; ${plan.h} px <em>&#183; ${Math.round(plan.dpi)} dpi</em>`;
+  clearTimeout(sizeTimer);
+  sizeTimer = setTimeout(showWeight, 200);
+}
+
+/* Preview only: the volume's edges and the clear zone. Never exported. */
+function drawGuides(ctx, p, { scale, ox, oy }, dpr) {
+  const dark = state.paper && CS.relLum(state.paper) < 0.18;
+  ctx.lineWidth = dpr;
+  if (p.outline) {
+    const M = CS.rotationMatrix(p.rotation), D = cameraDistance(p);
+    ctx.strokeStyle = token(dark ? '--framework-gray' : '--color-muted');
+    ctx.beginPath();
+    volumeLines(p).forEach(line => line.forEach((v, i) => {
+      const [x, y, z] = CS.rotate(M, v), k = scaleAt(z, D) * scale;
+      ctx[i ? 'lineTo' : 'moveTo'](ox + x * k, oy - y * k);
+    }));
+    if (p.volume === 'sphere') {
+      const r = edgeAt(reach(p), D) * scale;
+      ctx.moveTo(ox + r, oy); ctx.arc(ox, oy, r, 0, TAU);
+    }
+    ctx.stroke();
+  }
+  if (p.zoneOn) {
+    ctx.strokeStyle = token('--color-accent');
+    ctx.setLineDash([4 * dpr, 4 * dpr]);
+    ctx.strokeRect(ox - p.zoneW / 2 * scale, oy - p.zoneH / 2 * scale, p.zoneW * scale, p.zoneH * scale);
+    ctx.setLineDash([]);
+  }
+}
+
+/* How heavy the SVG will be. Repeats cost little in the file, but Illustrator
+   still has to draw every shape in every node. */
+function showWeight() {
+  $('heavyNotice').hidden = true;
+  if (!scene.nodes) { $('svgOut').innerHTML = '&#8212;'; return; }
+  const bytes = new Blob([buildSVG(scene, state.objects, state.line)]).size;
+  const shapes = scene.links + scene.items.reduce((n, it) => it.quad ? n : n + state.objects[it.object].shapes, 0);
+  $('svgOut').innerHTML = (bytes < 1e6 ? `${Math.ceil(bytes / 1e3)} <em>KB` : `${(bytes / 1e6).toFixed(1)} <em>MB`) +
+    ` &#183; ${shapes.toLocaleString('en')} shape${shapes === 1 ? '' : 's'}</em>`;
+  const heavy = shapes > HEAVY_SHAPES || bytes > HEAVY_BYTES;
+  $('heavyNotice').hidden = !heavy;
+  if (heavy) $('heavyNotice').textContent =
+    'This SVG may open slowly in Illustrator. Use fewer nodes or a simpler object, or export a PNG.';
+}
+
+/* --- controls --- */
+document.querySelectorAll('[data-slider]').forEach(el => {
+  const key = el.dataset.slider, [label, min, max, step, start, show] = SLIDERS[key];
+  el.innerHTML =
+    `<div class="field-head"><label for="${key}">${label}</label><span class="readout">${show(start)}</span></div>` +
+    `<div class="slider"><input type="range" id="${key}" min="${min}" max="${max}" step="${step}" value="${start}"></div>`;
+  const input = el.querySelector('input'), out = el.querySelector('.readout');
+  input.oninput = () => { state[key] = +input.value; out.innerHTML = show(state[key]); draw(); };
+});
+CS.initSliders();
+
+function syncVolume() {
+  document.querySelectorAll('[data-for]').forEach(el => { el.hidden = el.dataset.for !== state.volume; });
+}
+CS.segment('volume', v => { state.volume = v; syncVolume(); draw(); });
+CS.segment('pngIntent', v => { state.pngIntent = v; draw(); });
+CS.toggle('outline', on => { state.outline = on; draw(); });
+['size', 'turn', 'links', 'zone'].forEach(k => {
+  $(k + 'On').checked = state[k + 'On'];               // browsers restore ticks on reload
+  $(k + 'On').onchange = e => {
+    state[k + 'On'] = e.target.checked;
+    $(k + 'Field').hidden = !e.target.checked;
+    draw();
+  };
+});
+$('shuffle').onclick = () => { state.seed = newSeed(); draw(); };
+
+[['line', 'line', 'ink'], ['paper', 'bg', 'bg']].forEach(([key, id, kind]) => {
+  const select = CS.colourSelect($(id + 'Select'), {
+    groups: () => CS.paletteGroups(kind), labelId: id + 'Label',
+    onPick: (name, hex) => { state[key] = hex; select.sync(hex, name); draw(); }
+  });
+  select.sync(state[key], CS.colourByHex(state[key]).name);
+});
+
+const rotation = CS.rotationControl({
+  view: $('preview'), rotation: state.rotation, start: START_ROTATION,
+  dragRadius: r => Math.min(r.width, r.height) / 2 * 0.8,
+  onChange: draw
+});
+new ResizeObserver(draw).observe($('preview').parentElement);
+
+/* --- import --- */
+let loads = 0;
+function fileError(text) { $('fileError').hidden = !text; $('fileError').textContent = text || ''; }
+async function loadSVG(text, name) {
+  const mine = ++loads;
+  try {
+    const object = await importSVG(text, name, 1);
+    if (mine !== loads) return;                        // a newer file was loaded meanwhile
+    state.objects = [object];                          // later: push, to hold several
+    fileError('');
+    $('filemeta').innerHTML = '<b></b><br>';
+    $('filemeta').firstChild.textContent = name;
+    $('filemeta').append(`${object.shapes} shape${object.shapes === 1 ? '' : 's'}`);
+    draw();
+  } catch (e) {
+    if (mine === loads) fileError(e.name === 'EncodingError' ? `${name} couldn't be drawn. The file may be damaged.` : e.message);
+  }
+}
+async function loadFile(file) {
+  $('file').value = '';                                // so the same file can be picked again
+  if (!file) return;
+  if (file.type !== 'image/svg+xml' && !/\.svg$/i.test(file.name)) { fileError(`${file.name} isn't an SVG file.`); return; }
+  loadSVG(await file.text(), file.name);
+}
+CS.dropZone($('drop'), $('file'), loadFile);
+window.addEventListener('paste', e => {
+  if (e.target.closest && e.target.closest('input[type=text],.select-hex')) return;
+  const data = e.clipboardData, file = [...data.files].find(f => f.type === 'image/svg+xml');
+  if (file) { e.preventDefault(); loadFile(file); return; }
+  const text = data.getData('text/plain').trim();
+  if (/^<(\?xml|!doctype|!--|svg)/i.test(text)) loadSVG(text, 'pasted.svg');
+  else fileError('That clipboard content has no SVG in it. Copy an SVG, then paste again.');
+});
+
+/* --- export --- */
+const pngSize = () => CS.pngPlan(2 * scene.bounds.x, 2 * scene.bounds.y, state.pngIntent);
+const slug = () => `${state.objects[0].name.replace(/\.svg$/i, '').replace(/[^\w-]+/g, '-')}-${state.volume}-scatter`;
+$('exportSvg').onclick = () => CS.downloadSVG(buildSVG(scene, state.objects, state.line), slug() + '.svg');
+$('exportPng').onclick = () => {
+  const plan = pngSize(), cv = document.createElement('canvas');
+  cv.width = plan.w; cv.height = plan.h;
+  drawScene(cv.getContext('2d'), scene, state.objects, state.line, { scale: plan.scale, ox: plan.w / 2, oy: plan.h / 2 });
+  CS.downloadCanvas(cv, slug() + '.png');
+};
+
+CS.initIcons();
+CS.initLicences('Volume Scatter');
+CS.toolNav('scatter.html');
+CS.fileProtocolNotice('Open the published link instead.');
+
+syncVolume();
+rotation.set({});
+loadSVG(SAMPLE, 'Sample plus');
+</script>
+</body>
+</html>

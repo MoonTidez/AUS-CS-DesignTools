@@ -8,50 +8,13 @@
 <style>
 /* Contour Shapes only — shared styles live in lib/brand.css. */
 
-/* ---- checkbox: square box, Phosphor tick ---- */
-.check{display:flex;align-items:center;gap:var(--space-2);font-size:12px;cursor:pointer}
-.check .box{position:relative;flex:none;width:18px;height:18px}
-.check input{
-  -webkit-appearance:none;appearance:none;display:block;width:18px;height:18px;margin:0;cursor:pointer;
-  border:1px solid var(--color-line-strong);border-radius:0;background:var(--color-surface);
-}
-.check input:checked{background:var(--color-accent)}
-.check input:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
-.check .icon{position:absolute;left:2px;top:2px;width:14px;height:14px;color:var(--white);pointer-events:none}
-.check input:not(:checked)+span{display:none}
-.check+.field{margin-top:var(--space-3)}
-
-button.action:has(.icon){display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}
-button.action .icon{width:14px;height:14px}
-.wide{width:100%}
-em.readout{font-style:normal;color:var(--color-muted)}
-.field.flush{margin-bottom:0}
-
-/* ---- 3D view ---- */
-.viewport{position:relative;padding:0;overflow:hidden}
-.viewport.transparent{
-  background-color:var(--color-surface);
-  background-image:linear-gradient(45deg,var(--color-line) 25%,transparent 25%,transparent 75%,var(--color-line) 75%),
-                   linear-gradient(45deg,var(--color-line) 25%,transparent 25%,transparent 75%,var(--color-line) 75%);
-  background-size:16px 16px;background-position:0 0,8px 8px;
-}
-#preview{
-  position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;outline:0;
-  cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;
-}
-#preview:focus-visible{outline:2px solid var(--color-accent);outline-offset:-2px}
-#preview.dragging,#preview.dragging *{cursor:grabbing}
+/* ---- roll ring ---- */
 #ring{color:var(--color-muted);cursor:grab}
 #ring.on-dark{color:var(--framework-gray)}
 #ring:hover,#ring.active{color:var(--color-accent)}
 #ring .line{fill:none;stroke:currentColor;stroke-width:1;vector-effect:non-scaling-stroke}
 #ring .hit{fill:none;stroke:transparent;stroke-width:26;vector-effect:non-scaling-stroke;pointer-events:stroke}
 #ring .knob{fill:currentColor}
-.hint{
-  flex:none;padding:var(--space-3) 120px var(--space-3) var(--space-4);
-  border-top:1px solid var(--color-line);
-  font-family:var(--font-mono);font-size:11px;color:var(--color-muted);
-}
 </style>
 </head>
 <body>
@@ -61,7 +24,7 @@ em.readout{font-style:normal;color:var(--color-muted)}
   <span class="arrow">&#8594;</span>
   <span>Contour Shapes</span>
   <span class="spacer"></span>
-  <span class="dim" id="buildStamp">Build 1</span>
+  <span class="dim" id="buildStamp">Build 2</span>
 </header>
 
 <div class="app">
@@ -143,7 +106,7 @@ em.readout{font-style:normal;color:var(--color-muted)}
       <span class="spacer"></span>
       <button class="action" id="exportSvg" type="button"><span data-icon="download-simple"></span>SVG</button>
     </div>
-    <div class="viewport">
+    <div class="viewport view3d">
       <svg id="preview" xmlns="http://www.w3.org/2000/svg" tabindex="0" role="application"
            aria-label="3D view. Arrow keys rotate by 1 degree, or 15 degrees with Shift.">
         <g id="ring"></g>
@@ -157,20 +120,20 @@ em.readout{font-style:normal;color:var(--color-muted)}
 <script src="lib/licences.js"></script>
 <script src="lib/icons.js"></script>
 <script src="lib/brand.js"></script>
+<script src="lib/rotate3d.js"></script>
 <script>
 /* ============================================================================
    Contour Shapes — Department of Career Services
    Fully client-side. Palette, controls, export and licences come from
-   lib/brand.js; logic below is grouped as vectors / contours / paths / svg / ui.
+   lib/brand.js, rotation from lib/rotate3d.js; logic below is grouped as vectors / contours / paths / svg / ui.
 
    Object space: x right, y up (the shape's vertical axis), z towards the
    viewer, origin at mid-height, millimetres. The view is orthographic.
    ========================================================================= */
-const { $ } = CS;
+const { $, rotationMatrix, rotate, SNAP_DEG } = CS;
 
 /* ---- constants (tune here, not in the UI) ------------------------------- */
 const MM_PER_PT = 25.4 / 72;
-const SNAP_DEG  = 15;
 const START_ROTATION = { x: 24, y: 20, z: 0 };
 const RING_R = 1.14, VIEW_R = 1.26; // roll ring and view half-size, × the shape's radius
 
@@ -203,17 +166,6 @@ const SHAPES = {
 const TAU = Math.PI * 2;
 const rad = d => d * Math.PI / 180;
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-
-/* Spin about the shape's own axis, then tilt, then roll in the screen plane.
-   Rows of the matrix are the screen's x, y and depth axes in object space. */
-function rotationMatrix({ x, y, z }) {
-  const cx = Math.cos(rad(x)), sx = Math.sin(rad(x));
-  const cy = Math.cos(rad(y)), sy = Math.sin(rad(y));
-  const cz = Math.cos(rad(z)), sz = Math.sin(rad(z));
-  const a = [cy, 0, sy], b = [sx * sy, cx, -sx * cy], depth = [-cx * sy, sx, cx * cy];
-  return [a.map((v, i) => cz * v - sz * b[i]), a.map((v, i) => sz * v + cz * b[i]), depth];
-}
-const rotate = (M, v) => [dot(M[0], v), dot(M[1], v), dot(M[2], v)];
 
 /* ============================================================================
    contours — pure. Each line is a curve or a polyline in object space:
@@ -563,109 +515,14 @@ function drawRing(r, R) {
   $('ring').classList.toggle('on-dark', !!state.paper && CS.relLum(state.paper) < 0.18);
 }
 
-/* --- rotation: three angles are the only state; sliders, drags and keys all write them --- */
-const AXES = { x: 'rotX', y: 'rotY', z: 'rotZ' };
-const snap = v => Math.round(v / SNAP_DEG) * SNAP_DEG;
-const wrap = v => { const a = ((v + 180) % 360 + 360) % 360 - 180; return a === -180 && v > 0 ? 180 : a; };
-/* Next stop from v: 1° away, or the neighbouring multiple of 15° with Shift. */
-const stepAngle = (v, dir, shift) => !shift ? Math.round(v) + dir
-  : dir > 0 ? Math.floor(v / SNAP_DEG + 1e-6) * SNAP_DEG + SNAP_DEG
-            : Math.ceil(v / SNAP_DEG - 1e-6) * SNAP_DEG - SNAP_DEG;
-
-function setRotation(next) {
-  Object.assign(state.rotation, next);
-  for (const axis in AXES) {
-    const v = +state.rotation[axis].toFixed(1), input = $(AXES[axis]);
-    state.rotation[axis] = v;
-    input.value = v;
-    input.setAttribute('aria-valuetext', `${v} degrees`);
-    CS.fillTrack(input);
-    $(AXES[axis] + 'Out').innerHTML = `${v}&#176;`;
-  }
-  draw();
-}
-
-/* Range inputs don't report Shift, so follow it from every event that does. */
-let shiftHeld = false;
-function trackShift(held) {
-  if (held === shiftHeld) return;
-  shiftHeld = held;
-  if (drag) applyDrag();
-}
-['keydown', 'keyup', 'pointerdown', 'pointermove'].forEach(type =>
-  window.addEventListener(type, e => trackShift(e.shiftKey), true));
-window.addEventListener('blur', () => trackShift(false));
-
-for (const axis in AXES) {
-  const input = $(AXES[axis]);
-  input.oninput = () => setRotation({ [axis]: shiftHeld ? snap(+input.value) : Math.round(+input.value) });
-  input.onkeydown = e => {
-    const dir = { ArrowRight: 1, ArrowUp: 1, PageUp: 1, ArrowLeft: -1, ArrowDown: -1, PageDown: -1 }[e.key];
-    if (!dir) return;
-    e.preventDefault();
-    const v = stepAngle(state.rotation[axis], dir, e.shiftKey || e.key.startsWith('Page'));
-    setRotation({ [axis]: Math.max(-180, Math.min(180, v)) });
-  };
-}
-
-/* Raw angles accumulate unsnapped, so holding or releasing Shift mid-drag never
-   loses the pointer's position. */
-let drag = null;
-const view = $('preview');
-function applyDrag() {
-  const next = {};
-  drag.axes.forEach(a => { next[a] = wrap(shiftHeld ? snap(drag.raw[a]) : drag.raw[a]); });
-  setRotation(next);
-}
-function pointerAngle(e) {
-  const r = view.getBoundingClientRect();
-  return Math.atan2(r.top + r.height / 2 - e.clientY, e.clientX - r.left - r.width / 2) * 180 / Math.PI;
-}
-view.addEventListener('pointerdown', e => {
-  if (e.button !== 0 || drag) return;
-  const roll = !!e.target.closest('#ring'), r = view.getBoundingClientRect();
-  drag = {
-    id: e.pointerId, roll, axes: roll ? ['z'] : ['x', 'y'],
-    raw: { ...state.rotation },
-    px: e.clientX, py: e.clientY, angle: pointerAngle(e),
-    perPx: 180 / Math.PI / (Math.min(r.width, r.height) / 2 / VIEW_R),  // the surface follows the pointer
-    flip: Math.cos(rad(state.rotation.x)) < 0 ? -1 : 1                  // upside down, spin runs the other way
-  };
-  view.setPointerCapture(e.pointerId);
-  view.classList.add('dragging');
-  $('ring').classList.toggle('active', roll);
+/* --- rotation --- */
+const rotation = CS.rotationControl({
+  view: $('preview'), rotation: state.rotation, start: START_ROTATION,
+  dragRadius: r => Math.min(r.width, r.height) / 2 / VIEW_R,
+  isRoll: target => !!target.closest('#ring'),
+  onRoll: active => $('ring').classList.toggle('active', active),
+  onChange: draw
 });
-view.addEventListener('pointermove', e => {
-  if (!drag || e.pointerId !== drag.id) return;
-  if (drag.roll) {
-    const a = pointerAngle(e);
-    drag.raw.z += wrap(a - drag.angle);
-    drag.angle = a;
-  } else {
-    // Undo the roll, so dragging along the tilted axis still spins cleanly.
-    const dx = e.clientX - drag.px, dy = e.clientY - drag.py;
-    const c = Math.cos(rad(state.rotation.z)), s = Math.sin(rad(state.rotation.z));
-    drag.raw.y += (dx * c - dy * s) * drag.perPx * drag.flip;
-    drag.raw.x += (dx * s + dy * c) * drag.perPx;
-    drag.px = e.clientX; drag.py = e.clientY;
-  }
-  applyDrag();
-});
-function endDrag(e) {
-  if (!drag || e.pointerId !== drag.id) return;
-  drag = null;
-  view.classList.remove('dragging');
-  $('ring').classList.remove('active');
-}
-['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => view.addEventListener(t, endDrag));
-
-view.addEventListener('keydown', e => {
-  const move = { ArrowRight: ['y', 1], ArrowLeft: ['y', -1], ArrowDown: ['x', 1], ArrowUp: ['x', -1] }[e.key];
-  if (!move) return;
-  e.preventDefault();
-  setRotation({ [move[0]]: wrap(stepAngle(state.rotation[move[0]], move[1], e.shiftKey)) });
-});
-$('resetRotation').onclick = () => setRotation({ ...START_ROTATION });
 
 /* --- controls --- */
 CS.segment('shape', v => { state.shape = v; buildShapeFields(); draw(); });
@@ -714,7 +571,7 @@ CS.fileProtocolNotice('Open the published link instead.');
 buildShapeFields();
 showWeight();
 syncColours();
-setRotation({});
+rotation.set({});
 </script>
 </body>
 </html>

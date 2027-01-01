@@ -38,14 +38,6 @@
 /* ---- MP4 export progress ---- */
 #videoOut{white-space:normal}
 .progress{flex:none;height:3px;background:var(--color-accent);width:var(--pct,0%)}
-
-/* ---- preview background fills the whole work area; never exported ---- */
-.viewport.transparent{
-  background-color:var(--color-surface);
-  background-image:linear-gradient(45deg,var(--color-line) 25%,transparent 25%,transparent 75%,var(--color-line) 75%),
-                   linear-gradient(45deg,var(--color-line) 25%,transparent 25%,transparent 75%,var(--color-line) 75%);
-  background-size:16px 16px;background-position:0 0,8px 8px;
-}
 </style>
 </head>
 <body>
@@ -55,7 +47,7 @@
   <span class="arrow">&#8594;</span>
   <span>Pie Generator</span>
   <span class="spacer"></span>
-  <span class="dim" id="buildStamp">Build 5</span>
+  <span class="dim" id="buildStamp">Build 6</span>
 </header>
 
 <div class="app">
